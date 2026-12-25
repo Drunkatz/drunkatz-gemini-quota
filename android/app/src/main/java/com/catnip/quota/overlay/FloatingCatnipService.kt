@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
@@ -207,11 +208,18 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, FloatingCatnipService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_catnip_launcher)
             .setContentTitle("Catnip Quota Jar กำลังลอยอยู่ 🌿")
             .setContentText("แตะไมค์บนแมวเมาเพื่อคุยทันที หรือแตะแมวเพื่อดูโถโควต้า Google AI")
             .setContentIntent(openAppIntent)
+            .addAction(0, "ปิด Float", stopIntent)
             .setOngoing(true)
             .build()
 
@@ -292,6 +300,7 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
                                 }
                                 startActivity(appIntent)
                             },
+                            onCloseOverlay = { stopSelf() },
                             onAdjustBucket = { id, delta -> repository.adjustBucketUsage(id, delta) },
                             onMicClick = { launchDirectVoicePrompt() },
                             onAskText = { question ->
@@ -445,6 +454,7 @@ private fun ExpandedFloatingQuotaPanel(
     voiceStatus: String?,
     onCollapse: () -> Unit,
     onOpenFullApp: () -> Unit,
+    onCloseOverlay: () -> Unit,
     onAdjustBucket: (String, Double) -> Unit,
     onMicClick: () -> Unit,
     onAskText: (String) -> Unit
@@ -462,64 +472,80 @@ private fun ExpandedFloatingQuotaPanel(
             .border(1.5.dp, ratioColor(state.overallRemainingRatio).copy(alpha = 0.7f), RoundedCornerShape(24.dp))
             .padding(14.dp)
     ) {
-        // Header: ONLY "กลับไปหน้าจอหลักของแอป" (Home) and "ย่อลงเป็นแมวลอย" (Minimize) — NO Close/Exit!
+        // Header: 3 clear controls — กลับหน้าหลัก / ซ่อน(ย่อ) / ปิด Float
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CatnipCatJarArtwork(
                 remainingRatio = state.overallRemainingRatio,
-                size = 56.dp,
+                size = 52.dp,
                 showPercentPill = false,
                 isListeningMic = isListening
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "โถโควต้าเหลือ ${state.overallRemainingPercent}% • ${state.account.planTier.badgeShort}",
+                    text = "โถเหลือ ${state.overallRemainingPercent}% • ${state.account.planTier.badgeShort}",
                     color = CatnipColors.TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "10วิ: ${report.totalVideo10sClips} คลิป • ภาพ: ${report.totalImagesRemaining} • A4: ~${ContentAdvisorEngine.formatCompactInt(report.estimatedA4PagesRemaining)}",
+                    text = "10วิ: ~${report.totalVideo10sClips} • ภาพ: ~${report.totalImagesRemaining} • A4: ~${ContentAdvisorEngine.formatCompactInt(report.estimatedA4PagesRemaining)}",
                     color = CatnipColors.CatnipMint,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // Button 1: Back to main app screen
+            // 1. กลับหน้าหลัก
             IconButton(
                 onClick = onOpenFullApp,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(CatnipColors.BgCardElevated)
             ) {
                 Icon(
                     Icons.Default.Home,
-                    contentDescription = "กลับไปหน้าจอหลักของแอป",
+                    contentDescription = "กลับหน้าหลัก",
                     tint = CatnipColors.CatnipCyan,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            // Button 2: Minimize back to floating cat logo
+            Spacer(Modifier.width(5.dp))
+            // 2. ซ่อน / ย่อเป็นแมวลอย
             IconButton(
                 onClick = onCollapse,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(CatnipColors.BgCardElevated)
             ) {
                 Icon(
                     Icons.Default.KeyboardArrowDown,
-                    contentDescription = "ย่อลงเป็นแมวลอย",
+                    contentDescription = "ซ่อน / ย่อเป็นแมวลอย",
                     tint = CatnipColors.CatnipMint,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(5.dp))
+            // 3. ปิด Float
+            IconButton(
+                onClick = onCloseOverlay,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(CatnipColors.DangerCoral.copy(alpha = 0.2f))
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "ปิด Float",
+                    tint = CatnipColors.DangerCoral,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }

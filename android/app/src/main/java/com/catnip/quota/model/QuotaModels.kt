@@ -212,7 +212,7 @@ data class QuotaDashboardState(
     val messages: List<AdvisorMessage> = emptyList(),
     val isOverlayRunning: Boolean = false,
     val voiceReadbackEnabled: Boolean = true,
-    val autoStartOverlayOnBoot: Boolean = true
+    val autoStartOverlayOnBoot: Boolean = false
 ) {
     val activePools: List<QuotaPool>
         get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 }

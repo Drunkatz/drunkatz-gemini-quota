@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.3.0) 🐱🌿🎄
-**แมวเมาแคทนิปลอยหน้าจอ เช็กโควต้า Google AI Environment ครบทุก Pool — Android APK & Windows Desktop Installer**
+# Catnip Quota Jar (v1.4.0) 🐱🌿🎄
+**แมวเมาแคทนิปเช็กโควต้า Google AI Environment ครบทุก Pool — รองรับทั้ง Android Home Screen Widget (1×1 / 2×2 / 3×3), Float ลอยหน้าจอแบบไม่บังคับ & Windows Desktop Installer**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -9,16 +9,24 @@
   <img src="docs/assets/catnip_quota_poster_th.jpg" alt="Catnip Quota Jar Poster" width="420" />
 </p>
 
-## ดาวน์โหลดทันที (v1.3.0 — Christmas Edition 🎄)
-- 📱 **Android APK (`v1.3.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.3.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1WLC6jNSsoHjRhuozK8vF_ewW1tJLkFrO/view)
-- 💻 **Windows Desktop Installer (`.exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1nmvxWlDsL55OYo7KDw4dOc0ALwrHz2jh/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
+## ดาวน์โหลดทันที (v1.4.0 — Widget & Flexible Float Edition 🎄✨)
+- 📱 **Android APK (`v1.4.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.4.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1hZMTtWup943ExD7jJ_V-HfoRt8r2JasB/view)
+- 💻 **Windows Desktop Installer (`v1.3.0 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1nmvxWlDsL55OYo7KDw4dOc0ALwrHz2jh/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.3.0.md) • [ไฟล์ PDF พร้อมภาพหน้าจอ](docs/Catnip_Quota_Manual_TH_v1.3.0.pdf)
-- 🏷️ **หน้า Release Notes**: [v1.3.0 Christmas Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.3.0)
+- 🏷️ **หน้า Release Notes**: [v1.4.0 Widget & Flexible Float Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.4.0)
 
 ---
 
-## จุดเด่นของ Catnip Quota Jar (v1.3.0)
-1. **แมวเมาแคทนิปถือโถลอยหน้าจอ 4 สเตจสุดฮา**:
+## มีอะไรใหม่ใน v1.4.0 (Android)
+- 🧩 **เลือกแสดงผลได้อิสระ: Widget หน้าโฮม / Float ลอยหน้าจอ / เปิดทั้งคู่ก็ได้!** (ไม่บังคับเปิด Float อีกต่อไป และปิด Auto-Start Float เป็นค่าเริ่มต้น)
+- 📐 **Android Home Screen Widget ครบ 3 ขนาด (ปรับโหมดอัตโนมัติเมื่อยืดหด):**
+  - **`3×3` (ขนาดเต็ม)**: แมวเมาถือโถ + `%` โควต้า + คำพูดแมวฮาๆ + **ปุ่มไมโครโฟน (`🎤`) คุยถามแมวได้ทันทีแม้ปิด Float!**
+  - **`2×2`**: แมวเมาถือโถ + `%` โควต้าคงเหลือเด่นชัด + ชื่อแพ็กเกจ
+  - **`1×1`**: แมวเมาถือโถ + ตัวเลข **`%` อยู่ในตัวโถ** แบบมินิมอล
+- 🎛️ **ปุ่มควบคุม Float ครบทั้ง 3 ปุ่ม**: นำปุ่ม **ปิด Float (`✕`)** กลับมาให้ใช้งานคู่กับ **ซ่อน/ย่อเป็นแมวลอย (`⌄`)** และ **กลับหน้าหลัก (`🏠`)**
+
+## จุดเด่นของ Catnip Quota Jar
+1. **แมวเมาแคทนิปถือโถ 4 สเตจสุดฮา**:
    - `85–100%`: **เมาแคทนิปล้นขวด!** ฟองแคทนิปและใบไม้ล้นปากโถ ตาหมุนติ้ว
    - `35–84%`: **เคลิ้มกำลังดี**
    - `10–34%`: **ของเริ่มขาด!** ตัวสั่นเหงื่อแตก
@@ -32,9 +40,8 @@
 3. **แปลงโควต้าเป็นหน่วยงานจริง + แผนกระจายให้คุ้มแพ็กเกจ**:
    - แสดง **คลิป 10 วิ**, **ภาพปก**, **สรุปเอกสารกี่หน้า A4**, **ปริมาณ Token จริง**, และ **Pool แยกที่ยังไม่เคยแตะ (100%)**
    - แนะนำ **สลับไป AI ค่ายอื่น** (Kling, Runway, Midjourney, Flux, Claude.ai, DeepSeek, ElevenLabs, Perplexity) เมื่อโควต้าตึง
-4. **ปุ่มไมค์ (`🎤`) ติดที่ตัวแมวลอยโดยตรง + Auto-Start ตั้งแต่เปิดเครื่อง**:
-   - กดไมค์บนตัวแมวคุยถามได้เลย **ไม่ต้องขยายหน้าต่าง**
-   - หน้าต่างลอยไม่มีปุ่มปิดโปรแกรมให้เผลอกด (เหลือเฉพาะ **กลับหน้าหลัก** และ **ย่อลงเป็นแมวลอย**)
+4. **ปุ่มไมค์ (`🎤`) ทั้งบน Widget 3×3 และบนตัวแมวลอย Float**:
+   - กดไมค์คุยถามโควต้าด้วยเสียงภาษาไทยได้เลย ไม่ต้องขอสิทธิ์ `RECORD_AUDIO` (ปลอดภัยจาก Play Protect)
 
 ## ตัวอย่างหน้าจอจริง
 <p align="center">

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,8 @@ import com.catnip.quota.ui.screens.QuotasDetailScreen
 import com.catnip.quota.ui.theme.CatnipColors
 import com.catnip.quota.ui.theme.CatnipQuotaTheme
 import com.catnip.quota.voice.VoiceAssistantController
+import com.catnip.quota.widget.CatnipWidgetSize
+import com.catnip.quota.widget.CatnipWidgetUpdater
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var voiceController: VoiceAssistantController
     private var hasOverlayPerm by mutableStateOf(false)
+    private var hasPinnedWidgetState by mutableStateOf(false)
     private var activeTabState by mutableIntStateOf(0)
 
     private val overlayPermLauncher = registerForActivityResult(
@@ -112,6 +116,7 @@ class MainActivity : ComponentActivity() {
         voiceController = VoiceAssistantController(this)
         refreshPermissions()
         requestNotificationIfNeeded()
+        // Float is strictly optional — only start automatically if the user explicitly enabled it.
         if (QuotaRepository.isAutoStartEnabledSync(this) && hasOverlayPerm && !repository.state.value.isOverlayRunning) {
             FloatingCatnipService.start(this)
         }
@@ -157,11 +162,14 @@ class MainActivity : ComponentActivity() {
                             0 -> HomeJarScreen(
                                 state = state,
                                 hasOverlayPermission = hasOverlayPerm,
+                                hasPinnedWidget = hasPinnedWidgetState,
+                                onPinWidget = { size -> pinHomeWidget(size) },
                                 onToggleOverlay = {
                                     if (state.isOverlayRunning) FloatingCatnipService.stop(this@MainActivity)
                                     else FloatingCatnipService.start(this@MainActivity)
                                 },
                                 onRequestOverlayPermission = { launchOverlayPermissionSettings() },
+                                onEnableBoth = { enableBothWidgetAndFloat(state.isOverlayRunning) },
                                 onToggleAutoStart = { enabled ->
                                     repository.setAutoStartOverlayOnBoot(enabled)
                                     if (enabled && hasOverlayPerm && !state.isOverlayRunning) {
@@ -237,6 +245,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        val repo = (application as CatnipQuotaApp).repository
+        CatnipWidgetUpdater.updateAllWidgets(this, repo.state.value)
     }
 
     override fun onDestroy() {
@@ -260,8 +270,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun pinHomeWidget(size: CatnipWidgetSize) {
+        val label = when (size) {
+            CatnipWidgetSize.SIZE_1X1 -> "1×1 (แมว+โถ+% ในโถ)"
+            CatnipWidgetSize.SIZE_2X2 -> "2×2 (แมว + % โควต้า)"
+            CatnipWidgetSize.SIZE_3X3 -> "3×3 เต็ม (ไมค์ + % + คำพูดแมว)"
+        }
+        val requested = CatnipWidgetUpdater.requestPinWidget(this, size)
+        if (requested) {
+            Toast.makeText(
+                this,
+                "กำลังเพิ่ม Widget แมวเมา $label ลงหน้าโฮม...",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            Toast.makeText(
+                this,
+                "เครื่องนี้ต้องเพิ่มเอง: กดค้างที่หน้าโฮม → Widgets → Catnip Quota ($label)",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun enableBothWidgetAndFloat(isOverlayRunning: Boolean) {
+        if (!hasPinnedWidgetState) {
+            pinHomeWidget(CatnipWidgetSize.SIZE_3X3)
+        }
+        if (hasOverlayPerm) {
+            if (!isOverlayRunning) {
+                FloatingCatnipService.start(this)
+            }
+            Toast.makeText(this, "เปิดทั้ง Widget และ Float แมวเมาเรียบร้อย! ✨", Toast.LENGTH_SHORT).show()
+        } else {
+            launchOverlayPermissionSettings()
+        }
+    }
+
     private fun refreshPermissions() {
         hasOverlayPerm = Settings.canDrawOverlays(this)
+        hasPinnedWidgetState = CatnipWidgetUpdater.hasAnyPinnedWidget(this)
     }
 
     private fun launchOverlayPermissionSettings() {

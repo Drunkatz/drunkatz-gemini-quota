@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3x3 Widget (ขนาดเต็ม): แมว + % + คำพูดแมว + ปุ่มไมค์คุยได้เลย! -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Top Row: Cat artwork + % + Direct Mic Button -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_cat_image"
+            android:layout_width="92dp"
+            android:layout_height="92dp"
+            android:contentDescription="Catnip Quota 3x3"
+            android:scaleType="fitCenter" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_percent_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="76%"
+                android:textColor="#34F5B5"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_plan_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="AI PRO • Shared Pool"
+                android:textColor="#94A3B8"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_kpi_line"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="🎬 ~26 คลิป • 🎨 ~83 ภาพ"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- Direct Mic Button right inside the 3x3 widget! -->
+        <TextView
+            android:id="@+id/widget_mic_button"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:background="@drawable/widget_mic_circle"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Cat Comedy Speech Bubble -->
+    <TextView
+        android:id="@+id/widget_cat_speech"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_speech_bg"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:padding="8dp"
+        android:text="🐱 เหมียวกำลังเคลิ้มกำลังดี~ แตะไมค์ถามโควต้าได้เลย!"
+        android:textColor="#F1F5F9"
+        android:textSize="11sp" />
+</LinearLayout>

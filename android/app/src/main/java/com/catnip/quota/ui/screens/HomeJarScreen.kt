@@ -20,13 +20,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddBox
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catnip.quota.advisor.ContentAdvisorEngine
@@ -48,13 +51,17 @@ import com.catnip.quota.ui.catnip.CatnipCatJarArtwork
 import com.catnip.quota.ui.components.MaewmaoCreditPill
 import com.catnip.quota.ui.theme.CatnipColors
 import com.catnip.quota.ui.theme.ratioColor
+import com.catnip.quota.widget.CatnipWidgetSize
 
 @Composable
 fun HomeJarScreen(
     state: QuotaDashboardState,
     hasOverlayPermission: Boolean,
+    hasPinnedWidget: Boolean,
+    onPinWidget: (CatnipWidgetSize) -> Unit,
     onToggleOverlay: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onEnableBoth: () -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onOpenCredit: () -> Unit,
     onOpenCategory: (ServiceCategory) -> Unit,
@@ -62,6 +69,12 @@ fun HomeJarScreen(
 ) {
     val report = remember(state) { ContentAdvisorEngine.analyze(state) }
     val nextReset = state.nextResetMillis?.let { VoiceAdvisorResponder.formatResetRemaining(it) } ?: "-"
+    val activeModeLabel = when {
+        hasPinnedWidget && state.isOverlayRunning -> "เปิดทั้งคู่ (Widget + Float)"
+        hasPinnedWidget -> "โหมด Widget หน้าโฮม"
+        state.isOverlayRunning -> "โหมด Float ลอยหน้าจอ"
+        else -> "โหมดในแอปอย่างเดียว"
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -151,69 +164,189 @@ fun HomeJarScreen(
                         fontSize = 13.sp,
                         lineHeight = 19.sp
                     )
+                }
+            }
+        }
 
-                    Spacer(Modifier.height(14.dp))
+        // Display Mode Chooser Card: Home Screen Widget (1x1 / 2x2 / 3x3) OR Float OR Both (Never forced!)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(CatnipColors.BgCard)
+                    .border(1.dp, CatnipColors.CatnipMint.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Widgets,
+                            contentDescription = null,
+                            tint = CatnipColors.CatnipMint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "เลือกรูปแบบแสดงผล",
+                            color = CatnipColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(CatnipColors.BgCardElevated)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = activeModeLabel,
+                            color = CatnipColors.CatnipCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
 
+                Text(
+                    text = "เลือกใช้แค่ Widget หน้าโฮม, เปิด Float แมวลอย หรือเปิดทั้งคู่ก็ได้ (ไม่บังคับ Float)",
+                    color = CatnipColors.TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+
+                // 3 Widget Size Pinning Cards (1x1, 2x2, 3x3)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WidgetSizeOptionCard(
+                        sizeTitle = "1×1",
+                        emoji = "🏺",
+                        desc = "แมว+โถ\n% ในโถ",
+                        accent = CatnipColors.CatnipCyan,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onPinWidget(CatnipWidgetSize.SIZE_1X1) }
+                    )
+                    WidgetSizeOptionCard(
+                        sizeTitle = "2×2",
+                        emoji = "🐱",
+                        desc = "แมวเมา +\n% โควต้า",
+                        accent = CatnipColors.CatnipViolet,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onPinWidget(CatnipWidgetSize.SIZE_2X2) }
+                    )
+                    WidgetSizeOptionCard(
+                        sizeTitle = "3×3 เต็ม",
+                        emoji = "🎤",
+                        desc = "ไมค์ + %\n+ คำพูดแมว",
+                        accent = CatnipColors.CatnipMint,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onPinWidget(CatnipWidgetSize.SIZE_3X3) }
+                    )
+                }
+
+                Text(
+                    text = "💡 แตะเพื่อวาง Widget บนหน้าโฮม (หรือกดค้างหน้าโฮม → Widgets → Catnip Quota • ยืดหดปรับโหมดอัตโนมัติ)",
+                    color = CatnipColors.TextSecondary,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+
+                // Optional Float Button + Enable Both Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
                         onClick = {
                             if (hasOverlayPermission) onToggleOverlay()
                             else onRequestOverlayPermission()
                         },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(16.dp),
+                            .weight(1.15f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (state.isOverlayRunning) CatnipColors.DangerCoral else CatnipColors.CatnipMint,
                             contentColor = if (state.isOverlayRunning) Color.White else Color(0xFF042219)
                         )
                     ) {
-                        Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = when {
-                                !hasOverlayPermission -> "อนุญาตให้แมวเมาลอยทับแอปอื่น"
-                                state.isOverlayRunning -> "ปิดแมวเมาลอยหน้าจอชั่วคราว (กำลังทำงาน)"
-                                else -> "ปล่อยแมวเมาถือโถลอยบนหน้าจอ! 🐱🌿"
+                                !hasOverlayPermission -> "อนุญาต Float"
+                                state.isOverlayRunning -> "ปิด Float (เปิดอยู่)"
+                                else -> "เปิด Float แมวลอย"
                             },
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontSize = 12.sp,
+                            maxLines = 1
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(
+                    OutlinedButton(
+                        onClick = onEnableBoth,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(CatnipColors.BgCardElevated)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .weight(1f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CatnipColors.CatnipCyan.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = CatnipColors.CatnipCyan
+                        )
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "เปิดแมวเมาลอยอัตโนมัติตั้งแต่เปิดเครื่อง",
-                                color = CatnipColors.TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Auto-start Floating Cat หลังบูตมือถือ / เปิดแอป",
-                                color = CatnipColors.TextSecondary,
-                                fontSize = 10.sp
-                            )
-                        }
-                        Switch(
-                            checked = state.autoStartOverlayOnBoot,
-                            onCheckedChange = onToggleAutoStart,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFF042219),
-                                checkedTrackColor = CatnipColors.CatnipMint
-                            )
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "เปิดทั้งคู่ ✨",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1
                         )
                     }
+                }
+
+                // Auto-start Float Toggle (Default OFF, optional)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CatnipColors.BgCardElevated)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "เปิด Float อัตโนมัติตั้งแต่เปิดเครื่อง (ตัวเลือกเสริม)",
+                            color = CatnipColors.TextPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "ปิดไว้เป็นค่าเริ่มต้น • ในหน้า Float มีปุ่ม ปิด Float / ซ่อน / กลับหน้าหลัก",
+                            color = CatnipColors.TextSecondary,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Switch(
+                        checked = state.autoStartOverlayOnBoot,
+                        onCheckedChange = onToggleAutoStart,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF042219),
+                            checkedTrackColor = CatnipColors.CatnipMint
+                        )
+                    )
                 }
             }
         }
@@ -404,5 +537,55 @@ private fun QuickKpiCard(
         Spacer(Modifier.height(6.dp))
         Text(value, color = accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         Text(label, color = CatnipColors.TextSecondary, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun WidgetSizeOptionCard(
+    sizeTitle: String,
+    emoji: String,
+    desc: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(CatnipColors.BgCardElevated)
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(emoji, fontSize = 20.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                Icons.Default.AddBox,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = sizeTitle,
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = desc,
+            color = CatnipColors.TextSecondary,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }

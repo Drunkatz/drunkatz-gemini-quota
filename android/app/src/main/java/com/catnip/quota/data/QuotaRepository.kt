@@ -109,7 +109,10 @@ class QuotaRepository(private val appContext: Context) {
             updatedState = finalState
             finalState
         }
-        updatedState?.let { persist(it) }
+        updatedState?.let {
+            persist(it)
+            com.catnip.quota.widget.CatnipWidgetUpdater.updateAllWidgets(appContext, it)
+        }
     }
 
     fun applyAutoWindowResets(
@@ -138,7 +141,7 @@ class QuotaRepository(private val appContext: Context) {
 
         fun isAutoStartEnabledSync(context: Context): Boolean {
             val prefs = context.getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
-            return prefs.getBoolean(KEY_AUTO_START, true)
+            return prefs.getBoolean(KEY_AUTO_START, false)
         }
     }
 
