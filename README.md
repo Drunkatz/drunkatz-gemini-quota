@@ -1,5 +1,9 @@
-# Catnip Quota Jar (v1.3.0) 🐱🌿
+# Catnip Quota Jar (v1.3.0) 🐱🌿🎄
 **แมวเมาแคทนิปลอยหน้าจอ เช็กโควต้า Google AI Environment ครบทุก Pool — Android APK & Windows Desktop Installer**
+
+<p align="center">
+  <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
+</p>
 
 <p align="center">
   <img src="docs/assets/catnip_quota_poster_th.jpg" alt="Catnip Quota Jar Poster" width="420" />
