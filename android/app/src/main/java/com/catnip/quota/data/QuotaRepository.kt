@@ -161,6 +161,10 @@ class QuotaRepository(private val appContext: Context) {
         mutateAndSave { it.copy(autoStartOverlayOnBoot = enabled) }
     }
 
+    fun setWidgetBgStyle(style: com.catnip.quota.model.WidgetBgStyle) {
+        mutateAndSave { it.copy(widgetBgStyle = style) }
+    }
+
     fun bindGoogleAccount(email: String, displayName: String = email.substringBefore("@")) {
         mutateAndSave { current ->
             current.copy(

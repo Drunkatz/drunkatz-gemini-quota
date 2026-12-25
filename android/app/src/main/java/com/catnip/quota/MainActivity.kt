@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TRIGGER_VOICE = "com.catnip.quota.EXTRA_TRIGGER_VOICE"
+        const val ACTION_VOICE_MIC = "com.catnip.quota.ACTION_VOICE_MIC"
     }
 
     private lateinit var voiceController: VoiceAssistantController
@@ -163,6 +164,14 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 hasOverlayPermission = hasOverlayPerm,
                                 hasPinnedWidget = hasPinnedWidgetState,
+                                onSelectWidgetBgStyle = { style ->
+                                    repository.setWidgetBgStyle(style)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "เปลี่ยนพื้นหลัง Widget เป็นแบบ \"${style.labelTh}\" แล้ว!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
                                 onPinWidget = { size -> pinHomeWidget(size) },
                                 onToggleOverlay = {
                                     if (state.isOverlayRunning) FloatingCatnipService.stop(this@MainActivity)
@@ -255,9 +264,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleVoiceTriggerIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_TRIGGER_VOICE, false) == true) {
+        val triggeredByExtra = intent?.getBooleanExtra(EXTRA_TRIGGER_VOICE, false) == true
+        val triggeredByAction = intent?.action == ACTION_VOICE_MIC
+        if (triggeredByExtra || triggeredByAction) {
             activeTabState = 2
-            intent.removeExtra(EXTRA_TRIGGER_VOICE)
+            intent?.removeExtra(EXTRA_TRIGGER_VOICE)
+            if (triggeredByAction) intent?.action = Intent.ACTION_MAIN
             launchSystemVoiceDialog()
         }
     }
@@ -273,8 +285,8 @@ class MainActivity : ComponentActivity() {
     private fun pinHomeWidget(size: CatnipWidgetSize) {
         val label = when (size) {
             CatnipWidgetSize.SIZE_1X1 -> "1×1 (แมว+โถ+% ในโถ)"
-            CatnipWidgetSize.SIZE_2X2 -> "2×2 (แมว + % โควต้า)"
-            CatnipWidgetSize.SIZE_3X3 -> "3×3 เต็ม (ไมค์ + % + คำพูดแมว)"
+            CatnipWidgetSize.SIZE_2X2 -> "2×2 (แมว+% + ไมค์ขวาล่าง)"
+            CatnipWidgetSize.SIZE_3X3 -> "3×3 เต็ม (บับเบิ้ลบน + ไมค์กลางล่าง)"
         }
         val requested = CatnipWidgetUpdater.requestPinWidget(this, size)
         if (requested) {

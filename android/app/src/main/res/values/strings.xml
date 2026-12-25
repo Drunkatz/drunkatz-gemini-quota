@@ -3,12 +3,15 @@
     <string name="overlay_channel_name">Catnip Quota Floating Cat</string>
     <string name="overlay_channel_desc">แสดงแมวเมาแคทนิปถือโถโควต้า Google AI ลอยบนหน้าจอ</string>
 
+    <string name="shortcut_mic_short">คุยไมค์ 🎤</string>
+    <string name="shortcut_mic_long">คุยถามโควต้ากับแมวเมา 🎤</string>
+
     <string name="widget_1x1_label">Catnip Quota 1×1 (แมว+โถ+%)</string>
-    <string name="widget_1x1_desc">วิจเจ็ตขนาดกะทัดรัด 1×1 แสดงแมวถือโถและ % โควต้าในโถ</string>
+    <string name="widget_1x1_desc">วิจเจ็ต 1×1 แมวถือโถพร้อม % ในโถ (เลือกพื้นหลัง ใส/ขาว/ดำ)</string>
 
-    <string name="widget_2x2_label">Catnip Quota 2×2 (แมว+% โควต้า)</string>
-    <string name="widget_2x2_desc">วิจเจ็ตขนาด 2×2 แสดงแมวถือโถพร้อม % โควต้ารวมชัดเจน</string>
+    <string name="widget_2x2_label">Catnip Quota 2×2 (แมว+%+ไมค์ขวาล่าง)</string>
+    <string name="widget_2x2_desc">วิจเจ็ต 2×2 แมวถือโถ % โควต้า และปุ่มไมค์มุมขวาล่าง</string>
 
-    <string name="widget_3x3_label">Catnip Quota 3×3 (เต็ม: ไมค์+%+คำพูดแมว)</string>
-    <string name="widget_3x3_desc">วิจเจ็ตขนาดเต็ม 3×3 แสดงแมว % โควต้า คำพูดแมวฮาๆ และปุ่มไมค์คุยได้ทันที</string>
+    <string name="widget_3x3_label">Catnip Quota 3×3 (บับเบิ้ลบน+ไมค์กลางล่าง)</string>
+    <string name="widget_3x3_desc">วิจเจ็ต 3×3 แถวบนบับเบิ้ลคำพูดแมว แมวถือโถ % โควต้า และไมค์ตรงกลางล่าง</string>
 </resources>

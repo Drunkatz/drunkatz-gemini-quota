@@ -1,29 +1,31 @@
-# Catnip Quota Jar (v1.4.0) 🐱🌿🎄
-**แมวเมาแคทนิปเช็กโควต้า Google AI Environment ครบทุก Pool — รองรับทั้ง Android Home Screen Widget (1×1 / 2×2 / 3×3), Float ลอยหน้าจอแบบไม่บังคับ & Windows Desktop Installer**
+# Catnip Quota Jar (v1.5.0) 🐱🌿🎄
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment ครบทุก Pool — Android Home Screen Widget (1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ), Float ลอยหน้าจอแบบไม่บังคับ & Windows Desktop Installer**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/catnip_quota_poster_th.jpg" alt="Catnip Quota Jar Poster" width="420" />
+  <img src="docs/assets/catnip_quota_poster_v15_th.jpg" alt="Catnip Quota Jar v1.5.0 Drunk Cat Promo Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v1.4.0 — Widget & Flexible Float Edition 🎄✨)
-- 📱 **Android APK (`v1.4.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.4.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1hZMTtWup943ExD7jJ_V-HfoRt8r2JasB/view)
+## ดาวน์โหลดทันที (v1.5.0 — Custom Theme Widgets & Drunk Cat Edition 🎄✨)
+- 📱 **Android APK (`v1.5.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.5.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1k14-6y2C8tcmiMZHQBeAfy-wcvyTuBbw/view)
 - 💻 **Windows Desktop Installer (`v1.3.0 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1nmvxWlDsL55OYo7KDw4dOc0ALwrHz2jh/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
-- 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.3.0.md) • [ไฟล์ PDF พร้อมภาพหน้าจอ](docs/Catnip_Quota_Manual_TH_v1.3.0.pdf)
-- 🏷️ **หน้า Release Notes**: [v1.4.0 Widget & Flexible Float Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.4.0)
+- 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5.0`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
+- 🎨 **โปสเตอร์โฆษณาแมวเมา (`v1.5.0`)**: [ดู/ดาวน์โหลดบน GitHub](docs/assets/catnip_quota_poster_v15_th.jpg) • [Google Drive](https://drive.google.com/file/d/1N56l-0ZhWFbH_9qJL4HXCL9Y5t7GmIfb/view)
+- 🏷️ **หน้า Release Notes**: [v1.5.0 Custom Theme Widgets Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.5.0)
 
 ---
 
-## มีอะไรใหม่ใน v1.4.0 (Android)
-- 🧩 **เลือกแสดงผลได้อิสระ: Widget หน้าโฮม / Float ลอยหน้าจอ / เปิดทั้งคู่ก็ได้!** (ไม่บังคับเปิด Float อีกต่อไป และปิด Auto-Start Float เป็นค่าเริ่มต้น)
-- 📐 **Android Home Screen Widget ครบ 3 ขนาด (ปรับโหมดอัตโนมัติเมื่อยืดหด):**
-  - **`3×3` (ขนาดเต็ม)**: แมวเมาถือโถ + `%` โควต้า + คำพูดแมวฮาๆ + **ปุ่มไมโครโฟน (`🎤`) คุยถามแมวได้ทันทีแม้ปิด Float!**
-  - **`2×2`**: แมวเมาถือโถ + `%` โควต้าคงเหลือเด่นชัด + ชื่อแพ็กเกจ
+## มีอะไรใหม่ใน v1.5.0 (Android)
+- 🎨 **เลือกพื้นหลัง Widget ได้ 3 แบบทันที (`ใส / ขาว / ดำ`)** จากหน้าแรกของแอป (ปรับสีข้อความ เงา และบับเบิ้ลคำพูดให้อ่านชัดอัตโนมัติทุกธีม)
+- 📐 **อัปเกรดดีไซน์ Android Home Screen Widget ครบ 3 ขนาด (ยืดหดสลับโหมดอัตโนมัติ):**
+  - **`3×3` (ขนาดเต็ม)**: **แถวบน** บับเบิ้ลคำพูดแมวเมา + **แถวกลาง** แมวถือโถ & `%` โควต้า + **ตรงกลางล่าง** ปุ่มไมค์ (`🎤`) คุยได้ทันทีแม้ปิด Float!
+  - **`2×2`**: แมวเมาถือโถ + `%` โควต้าตัวใหญ่ + **ปุ่มไมค์ (`🎤`) มุมขวาล่าง**
   - **`1×1`**: แมวเมาถือโถ + ตัวเลข **`%` อยู่ในตัวโถ** แบบมินิมอล
-- 🎛️ **ปุ่มควบคุม Float ครบทั้ง 3 ปุ่ม**: นำปุ่ม **ปิด Float (`✕`)** กลับมาให้ใช้งานคู่กับ **ซ่อน/ย่อเป็นแมวลอย (`⌄`)** และ **กลับหน้าหลัก (`🏠`)**
+- 🎙️ **แตะ / กดค้าง ใช้งานคล่องมือ**: แตะ Widget 1 ครั้งเข้าแอป, แตะปุ่ม `🎤` บน Widget (`2×2` ขวาล่าง / `3×3` กลางล่าง) คุยไมค์ทันที, กดค้างที่ตัวแมว Float หรือกดค้างไอคอนแอป → `คุยไมค์ 🎤`
+- 🧩 **เลือกใช้ Widget / Float / เปิดทั้งคู่ ได้อิสระ** (ไม่บังคับ Float + มีปุ่ม **ปิด Float (`✕`) / ซ่อน (`⌄`) / กลับหน้าหลัก (`🏠`)** ครบทั้ง 3 ปุ่ม)
 
 ## จุดเด่นของ Catnip Quota Jar
 1. **แมวเมาแคทนิปถือโถ 4 สเตจสุดฮา**:

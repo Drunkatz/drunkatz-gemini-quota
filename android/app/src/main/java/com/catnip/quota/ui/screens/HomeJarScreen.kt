@@ -47,6 +47,7 @@ import com.catnip.quota.advisor.ContentAdvisorEngine
 import com.catnip.quota.advisor.VoiceAdvisorResponder
 import com.catnip.quota.model.QuotaDashboardState
 import com.catnip.quota.model.ServiceCategory
+import com.catnip.quota.model.WidgetBgStyle
 import com.catnip.quota.ui.catnip.CatnipCatJarArtwork
 import com.catnip.quota.ui.components.MaewmaoCreditPill
 import com.catnip.quota.ui.theme.CatnipColors
@@ -58,6 +59,7 @@ fun HomeJarScreen(
     state: QuotaDashboardState,
     hasOverlayPermission: Boolean,
     hasPinnedWidget: Boolean,
+    onSelectWidgetBgStyle: (WidgetBgStyle) -> Unit,
     onPinWidget: (CatnipWidgetSize) -> Unit,
     onToggleOverlay: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
@@ -221,6 +223,62 @@ fun HomeJarScreen(
                     lineHeight = 16.sp
                 )
 
+                // Widget Background Theme Picker: ใส / ขาว / ดำ
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CatnipColors.BgCardElevated)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "พื้นหลัง Widget:",
+                        color = CatnipColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    WidgetBgStyle.entries.forEach { style ->
+                        val selected = state.widgetBgStyle == style
+                        val swatchColor = when (style) {
+                            WidgetBgStyle.TRANSPARENT -> Color(0xFF475569)
+                            WidgetBgStyle.WHITE -> Color(0xFFFFFFFF)
+                            WidgetBgStyle.BLACK -> Color(0xFF090E1A)
+                        }
+                        val emoji = when (style) {
+                            WidgetBgStyle.TRANSPARENT -> "🔲"
+                            WidgetBgStyle.WHITE -> "⬜"
+                            WidgetBgStyle.BLACK -> "⬛"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (selected) CatnipColors.CatnipMint.copy(alpha = 0.22f)
+                                    else Color.Transparent
+                                )
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) CatnipColors.CatnipMint else swatchColor.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { onSelectWidgetBgStyle(style) }
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "$emoji ${style.labelTh}",
+                                color = if (selected) CatnipColors.CatnipMint else CatnipColors.TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
                 // 3 Widget Size Pinning Cards (1x1, 2x2, 3x3)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -237,7 +295,7 @@ fun HomeJarScreen(
                     WidgetSizeOptionCard(
                         sizeTitle = "2×2",
                         emoji = "🐱",
-                        desc = "แมวเมา +\n% โควต้า",
+                        desc = "แมว + %\nไมค์ขวาล่าง",
                         accent = CatnipColors.CatnipViolet,
                         modifier = Modifier.weight(1f),
                         onClick = { onPinWidget(CatnipWidgetSize.SIZE_2X2) }
@@ -245,7 +303,7 @@ fun HomeJarScreen(
                     WidgetSizeOptionCard(
                         sizeTitle = "3×3 เต็ม",
                         emoji = "🎤",
-                        desc = "ไมค์ + %\n+ คำพูดแมว",
+                        desc = "บับเบิ้ลบน\nไมค์กลางล่าง",
                         accent = CatnipColors.CatnipMint,
                         modifier = Modifier.weight(1f),
                         onClick = { onPinWidget(CatnipWidgetSize.SIZE_3X3) }
@@ -253,7 +311,7 @@ fun HomeJarScreen(
                 }
 
                 Text(
-                    text = "💡 แตะเพื่อวาง Widget บนหน้าโฮม (หรือกดค้างหน้าโฮม → Widgets → Catnip Quota • ยืดหดปรับโหมดอัตโนมัติ)",
+                    text = "💡 แตะ 1 ครั้งเข้าแอป • แตะ 🎤 บน Widget (2×2 ขวาล่าง / 3×3 กลางล่าง) หรือกดค้างแมว Float / ไอคอนแอป เพื่อคุยไมค์ทันที",
                     color = CatnipColors.TextSecondary,
                     fontSize = 10.sp,
                     lineHeight = 14.sp

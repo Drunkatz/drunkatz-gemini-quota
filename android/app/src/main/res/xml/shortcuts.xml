@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice_mic_talk"
+        android:enabled="true"
+        android:icon="@drawable/ic_catnip_launcher"
+        android:shortcutShortLabel="@string/shortcut_mic_short"
+        android:shortcutLongLabel="@string/shortcut_mic_long">
+        <intent
+            android:action="com.catnip.quota.ACTION_VOICE_MIC"
+            android:targetPackage="com.catnip.quota"
+            android:targetClass="com.catnip.quota.MainActivity" />
+    </shortcut>
+</shortcuts>

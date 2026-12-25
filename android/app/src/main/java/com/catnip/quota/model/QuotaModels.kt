@@ -205,6 +205,13 @@ data class AdvisorMessage(
 )
 
 @Serializable
+enum class WidgetBgStyle(val labelTh: String) {
+    TRANSPARENT("ใส"),
+    WHITE("ขาว"),
+    BLACK("ดำ")
+}
+
+@Serializable
 data class QuotaDashboardState(
     val account: AccountProfile = AccountProfile(),
     val pools: List<QuotaPool> = emptyList(),
@@ -212,7 +219,8 @@ data class QuotaDashboardState(
     val messages: List<AdvisorMessage> = emptyList(),
     val isOverlayRunning: Boolean = false,
     val voiceReadbackEnabled: Boolean = true,
-    val autoStartOverlayOnBoot: Boolean = false
+    val autoStartOverlayOnBoot: Boolean = false,
+    val widgetBgStyle: WidgetBgStyle = WidgetBgStyle.BLACK
 ) {
     val activePools: List<QuotaPool>
         get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 }

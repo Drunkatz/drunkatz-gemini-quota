@@ -14,6 +14,7 @@ import com.catnip.quota.MainActivity
 import com.catnip.quota.R
 import com.catnip.quota.advisor.ContentAdvisorEngine
 import com.catnip.quota.model.QuotaDashboardState
+import com.catnip.quota.model.WidgetBgStyle
 import com.catnip.quota.voice.VoicePromptActivity
 
 enum class CatnipWidgetSize {
@@ -23,7 +24,7 @@ enum class CatnipWidgetSize {
 }
 
 /**
- * 1x1 Home Screen Widget: แมว + โถ + % อยู่ในตัวโถ
+ * 1x1 Home Screen Widget: แมว + โถ + % อยู่ในตัวโถ (พื้นหลัง ใส/ขาว/ดำ • แตะ 1 ครั้งเข้าแอป)
  */
 class CatnipWidget1x1Provider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -36,7 +37,7 @@ class CatnipWidget1x1Provider : AppWidgetProvider() {
 }
 
 /**
- * 2x2 Home Screen Widget: แมวถือโถ + % โควต้าเด่นชัด
+ * 2x2 Home Screen Widget: แมวถือโถ + % โควต้า + มุมไมค์ขวาล่าง (พื้นหลัง ใส/ขาว/ดำ)
  */
 class CatnipWidget2x2Provider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -49,7 +50,7 @@ class CatnipWidget2x2Provider : AppWidgetProvider() {
 }
 
 /**
- * 3x3 Home Screen Widget (ขนาดเต็ม): แมว + % + คำพูดแมวฮาๆ + ปุ่มไมค์คุยได้เลย!
+ * 3x3 Home Screen Widget (ขนาดเต็ม): แถวบนบับเบิ้ลคำพูดแมว + แถวกลางแมว/% + มุมไมค์ตรงกลางล่าง
  */
 class CatnipWidget3x3Provider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -129,10 +130,10 @@ object CatnipWidgetUpdater {
     }
 
     /**
-     * Adapts automatically when a user resizes the widget on their launcher!
+     * Adapts automatically when a user resizes the widget on their launcher:
      * - < 100dp wide or tall => 1x1 (cat + jar + % inside jar)
-     * - >= 180dp wide and >= 170dp tall => 3x3 (full: cat + % + speech + mic)
-     * - Otherwise => 2x2 (cat + % quota)
+     * - >= 180dp wide and >= 165dp tall => 3x3 (top speech bubble + cat/% + bottom-center mic)
+     * - Otherwise => 2x2 (cat + % quota + bottom-right mic)
      */
     private fun resolveEffectiveSize(defaultSize: CatnipWidgetSize, options: Bundle?): CatnipWidgetSize {
         if (options == null) return defaultSize
@@ -146,6 +147,65 @@ object CatnipWidgetUpdater {
         }
     }
 
+    private data class WidgetThemeTokens(
+        val cardBgRes: Int,
+        val speechBgRes: Int,
+        val micBgRes: Int,
+        val accentColor: Int,
+        val subTextColor: Int,
+        val kpiTextColor: Int,
+        val speechTextColor: Int
+    )
+
+    private fun resolveThemeTokens(bgStyle: WidgetBgStyle, ratio: Float): WidgetThemeTokens {
+        return when (bgStyle) {
+            WidgetBgStyle.WHITE -> WidgetThemeTokens(
+                cardBgRes = R.drawable.widget_bg_white,
+                speechBgRes = R.drawable.widget_speech_bg_white,
+                micBgRes = R.drawable.widget_mic_circle_light,
+                accentColor = when {
+                    ratio >= 0.65f -> Color.parseColor("#059669")
+                    ratio >= 0.30f -> Color.parseColor("#D97706")
+                    ratio > 0.08f -> Color.parseColor("#EA580C")
+                    else -> Color.parseColor("#E11D48")
+                },
+                subTextColor = Color.parseColor("#475569"),
+                kpiTextColor = Color.parseColor("#334155"),
+                speechTextColor = Color.parseColor("#0F172A")
+            )
+
+            WidgetBgStyle.TRANSPARENT -> WidgetThemeTokens(
+                cardBgRes = R.drawable.widget_bg_transparent,
+                speechBgRes = R.drawable.widget_speech_bg_transparent,
+                micBgRes = R.drawable.widget_mic_circle_light,
+                accentColor = when {
+                    ratio >= 0.65f -> Color.parseColor("#34F5B5")
+                    ratio >= 0.30f -> Color.parseColor("#FFC145")
+                    ratio > 0.08f -> Color.parseColor("#FF9248")
+                    else -> Color.parseColor("#FF6482")
+                },
+                subTextColor = Color.parseColor("#F8FAFC"),
+                kpiTextColor = Color.parseColor("#FFFFFF"),
+                speechTextColor = Color.parseColor("#FFFFFF")
+            )
+
+            WidgetBgStyle.BLACK -> WidgetThemeTokens(
+                cardBgRes = R.drawable.widget_bg_black,
+                speechBgRes = R.drawable.widget_speech_bg_black,
+                micBgRes = R.drawable.widget_mic_circle,
+                accentColor = when {
+                    ratio >= 0.65f -> Color.parseColor("#34F5B5")
+                    ratio >= 0.30f -> Color.parseColor("#FFB84D")
+                    ratio > 0.08f -> Color.parseColor("#FF8A4C")
+                    else -> Color.parseColor("#FF5E7E")
+                },
+                subTextColor = Color.parseColor("#94A3B8"),
+                kpiTextColor = Color.parseColor("#E2E8F0"),
+                speechTextColor = Color.parseColor("#F4F8FF")
+            )
+        }
+    }
+
     private fun buildRemoteViews(
         context: Context,
         state: QuotaDashboardState,
@@ -154,12 +214,7 @@ object CatnipWidgetUpdater {
         val report = ContentAdvisorEngine.analyze(state)
         val ratio = state.overallRemainingRatio
         val pct = state.overallRemainingPercent
-        val accentColor = when {
-            ratio >= 0.65f -> Color.parseColor("#34F5B5")
-            ratio >= 0.30f -> Color.parseColor("#FFB84D")
-            ratio > 0.08f -> Color.parseColor("#FF8A4C")
-            else -> Color.parseColor("#FF5E7E")
-        }
+        val theme = resolveThemeTokens(state.widgetBgStyle, ratio)
 
         val openAppPendingIntent = PendingIntent.getActivity(
             context,
@@ -170,9 +225,19 @@ object CatnipWidgetUpdater {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val voicePendingIntent = PendingIntent.getActivity(
+            context,
+            202,
+            Intent(context, VoicePromptActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return when (size) {
             CatnipWidgetSize.SIZE_1X1 -> {
                 RemoteViews(context.packageName, R.layout.widget_catnip_1x1).apply {
+                    setInt(R.id.widget_root, "setBackgroundResource", theme.cardBgRes)
                     val bmp = CatnipWidgetRenderer.renderCatJarBitmap(
                         remainingRatio = ratio,
                         sizePx = 260,
@@ -185,6 +250,8 @@ object CatnipWidgetUpdater {
 
             CatnipWidgetSize.SIZE_2X2 -> {
                 RemoteViews(context.packageName, R.layout.widget_catnip_2x2).apply {
+                    setInt(R.id.widget_root, "setBackgroundResource", theme.cardBgRes)
+                    setInt(R.id.widget_mic_button, "setBackgroundResource", theme.micBgRes)
                     val bmp = CatnipWidgetRenderer.renderCatJarBitmap(
                         remainingRatio = ratio,
                         sizePx = 300,
@@ -192,22 +259,19 @@ object CatnipWidgetUpdater {
                     )
                     setImageViewBitmap(R.id.widget_cat_image, bmp)
                     setTextViewText(R.id.widget_percent_text, "$pct%")
-                    setTextColor(R.id.widget_percent_text, accentColor)
-                    setTextViewText(R.id.widget_plan_sub, "${state.account.planTier.badgeShort} • โควต้าคงเหลือ")
+                    setTextColor(R.id.widget_percent_text, theme.accentColor)
+                    setTextViewText(R.id.widget_plan_sub, state.account.planTier.badgeShort)
+                    setTextColor(R.id.widget_plan_sub, theme.subTextColor)
                     setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+                    setOnClickPendingIntent(R.id.widget_mic_button, voicePendingIntent)
                 }
             }
 
             CatnipWidgetSize.SIZE_3X3 -> {
-                val voicePendingIntent = PendingIntent.getActivity(
-                    context,
-                    202,
-                    Intent(context, VoicePromptActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    },
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
                 RemoteViews(context.packageName, R.layout.widget_catnip_3x3).apply {
+                    setInt(R.id.widget_root, "setBackgroundResource", theme.cardBgRes)
+                    setInt(R.id.widget_cat_speech, "setBackgroundResource", theme.speechBgRes)
+                    setInt(R.id.widget_mic_button, "setBackgroundResource", theme.micBgRes)
                     val bmp = CatnipWidgetRenderer.renderCatJarBitmap(
                         remainingRatio = ratio,
                         sizePx = 300,
@@ -215,19 +279,22 @@ object CatnipWidgetUpdater {
                     )
                     setImageViewBitmap(R.id.widget_cat_image, bmp)
                     setTextViewText(R.id.widget_percent_text, "$pct%")
-                    setTextColor(R.id.widget_percent_text, accentColor)
+                    setTextColor(R.id.widget_percent_text, theme.accentColor)
                     setTextViewText(R.id.widget_plan_sub, "${state.account.planTier.badgeShort} • Shared Pool")
+                    setTextColor(R.id.widget_plan_sub, theme.subTextColor)
                     setTextViewText(
                         R.id.widget_kpi_line,
                         "🎬 ~${report.totalVideo10sClips} คลิป • 🎨 ~${report.totalImagesRemaining} ภาพ • 📄 ~${ContentAdvisorEngine.formatCompactInt(report.estimatedA4PagesRemaining)} A4"
                     )
+                    setTextColor(R.id.widget_kpi_line, theme.kpiTextColor)
                     val latestBot = state.messages.lastOrNull { !it.isUser }?.text
                     val speechText = if (!latestBot.isNullOrBlank() && state.messages.size > 1) {
                         "🐱 $latestBot"
                     } else {
-                        "🐱 ${report.catMoodTitleTh}\n${report.catMoodMessageTh}"
+                        "🐱 ${report.catMoodTitleTh} — ${report.catMoodMessageTh}"
                     }
                     setTextViewText(R.id.widget_cat_speech, speechText)
+                    setTextColor(R.id.widget_cat_speech, theme.speechTextColor)
                     setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
                     setOnClickPendingIntent(R.id.widget_mic_button, voicePendingIntent)
                 }
