@@ -9,10 +9,11 @@
   <img src="docs/assets/catnip_quota_poster_th.jpg" alt="Catnip Quota Jar Poster" width="420" />
 </p>
 
-## ดาวน์โหลดทันที (Releases v1.3.0)
-- 📱 **Android APK (`v1.3.0`, Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดจาก GitHub Releases](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/latest)
-- 💻 **Windows Desktop Installer (`.exe` NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก GitHub Releases](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/latest)
+## ดาวน์โหลดทันที (v1.3.0 — Christmas Edition 🎄)
+- 📱 **Android APK (`v1.3.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.3.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1WLC6jNSsoHjRhuozK8vF_ewW1tJLkFrO/view)
+- 💻 **Windows Desktop Installer (`.exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1nmvxWlDsL55OYo7KDw4dOc0ALwrHz2jh/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.3.0.md) • [ไฟล์ PDF พร้อมภาพหน้าจอ](docs/Catnip_Quota_Manual_TH_v1.3.0.pdf)
+- 🏷️ **หน้า Release Notes**: [v1.3.0 Christmas Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.3.0)
 
 ---
 
