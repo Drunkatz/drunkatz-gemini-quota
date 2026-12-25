@@ -1,0 +1,13 @@
+# Build outputs & local environment
+**/build/
+**/.gradle/
+**/local.properties
+**/node_modules/
+**/dist/
+*.apk
+*.aab
+*.exe
+*.jks
+*.keystore
+.DS_Store
+Thumbs.db

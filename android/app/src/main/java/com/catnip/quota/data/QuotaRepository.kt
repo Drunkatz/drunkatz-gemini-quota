@@ -1,0 +1,366 @@
+package com.catnip.quota.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.catnip.quota.advisor.VoiceAdvisorResponder
+import com.catnip.quota.model.AdvisorMessage
+import com.catnip.quota.model.GooglePlanTier
+import com.catnip.quota.model.QuotaDashboardState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+private val Context.quotaDataStore by preferencesDataStore(name = "catnip_quota_store")
+
+class QuotaRepository(private val appContext: Context) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    private val stateKey = stringPreferencesKey("dashboard_state_v2_pools_json")
+
+    private val _state = MutableStateFlow(createInitialState())
+    val state: StateFlow<QuotaDashboardState> = _state.asStateFlow()
+
+    init {
+        scope.launch {
+            loadPersistedState()
+        }
+    }
+
+    private fun createInitialState(): QuotaDashboardState {
+        val profile = PlanPresets.defaultProfileFor(GooglePlanTier.AI_PRO)
+        val (pools, buckets) = PlanPresets.buildPoolsAndBucketsForPlan(profile.planTier, seedDemoUsage = true)
+        return QuotaDashboardState(
+            account = profile,
+            pools = pools,
+            buckets = buckets,
+            messages = listOf(
+                AdvisorMessage(
+                    id = "welcome",
+                    isUser = false,
+                    text = "เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Jar (ระบบคำนวณแบบ Shared Pool แท้)!\n" +
+                        "โมเดลใน Pool เดียวกัน (เช่น AGY Neon/Carbon/Helium หรือ Gemini แชต/ภาพ/Veo) จะแชร์โควต้าร่วมกันไม่นับซ้ำ — แตะไมค์ถามได้เลย!"
+                )
+            )
+        )
+    }
+
+    private suspend fun loadPersistedState() {
+        try {
+            val prefs = appContext.quotaDataStore.data.first()
+            val raw = prefs[stateKey]
+            if (!raw.isNullOrBlank()) {
+                val decoded = json.decodeFromString<QuotaDashboardState>(raw)
+                val migrated = if (decoded.pools.isEmpty()) {
+                    val (pools, buckets) = PlanPresets.buildPoolsAndBucketsForPlan(decoded.account.planTier, seedDemoUsage = true)
+                    decoded.copy(pools = pools, buckets = buckets)
+                } else {
+                    decoded.copy(buckets = PlanPresets.deriveBucketsFromPools(decoded.account.planTier, decoded.pools))
+                }
+                val refreshed = applyAutoWindowResets(migrated)
+                _state.value = refreshed.copy(isOverlayRunning = _state.value.isOverlayRunning)
+            } else {
+                persist(_state.value)
+            }
+        } catch (_: Exception) {
+            persist(_state.value)
+        }
+    }
+
+    private fun persist(state: QuotaDashboardState) {
+        scope.launch {
+            try {
+                val serialized = json.encodeToString(state.copy(isOverlayRunning = false))
+                appContext.quotaDataStore.edit { it[stateKey] = serialized }
+            } catch (_: Exception) {
+                // Ignore transient disk write failures
+            }
+        }
+    }
+
+    private fun mutateAndSave(transform: (QuotaDashboardState) -> QuotaDashboardState) {
+        var updatedState: QuotaDashboardState? = null
+        _state.update { current ->
+            val refreshed = applyAutoWindowResets(current)
+            val next = transform(refreshed)
+            val syncedBuckets = PlanPresets.deriveBucketsFromPools(next.account.planTier, next.pools)
+            val flowRem = next.poolById(PlanPresets.POOL_FLOW_CREDITS)?.remainingUnits?.toInt()
+                ?: next.account.aiCreditsRemaining
+            val finalState = next.copy(
+                buckets = syncedBuckets,
+                account = next.account.copy(aiCreditsRemaining = flowRem)
+            )
+            updatedState = finalState
+            finalState
+        }
+        updatedState?.let { persist(it) }
+    }
+
+    fun applyAutoWindowResets(
+        state: QuotaDashboardState,
+        nowMillis: Long = System.currentTimeMillis()
+    ): QuotaDashboardState {
+        val updatedPools = state.pools.map { p ->
+            if (!p.isLockedOnCurrentPlan && p.resetEpochMillis <= nowMillis) {
+                p.copy(
+                    usedUnits = 0.0,
+                    resetEpochMillis = nowMillis + p.windowType.durationMillis
+                )
+            } else {
+                p
+            }
+        }
+        return state.copy(
+            pools = updatedPools,
+            buckets = PlanPresets.deriveBucketsFromPools(state.account.planTier, updatedPools)
+        )
+    }
+
+    companion object {
+        private const val BOOT_PREFS = "catnip_boot_prefs"
+        private const val KEY_AUTO_START = "auto_start_overlay_on_boot"
+
+        fun isAutoStartEnabledSync(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
+            return prefs.getBoolean(KEY_AUTO_START, true)
+        }
+    }
+
+    fun setOverlayRunning(running: Boolean) {
+        _state.update { it.copy(isOverlayRunning = running) }
+    }
+
+    fun setVoiceReadbackEnabled(enabled: Boolean) {
+        mutateAndSave { it.copy(voiceReadbackEnabled = enabled) }
+    }
+
+    fun setAutoStartOverlayOnBoot(enabled: Boolean) {
+        appContext.getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_START, enabled)
+            .apply()
+        mutateAndSave { it.copy(autoStartOverlayOnBoot = enabled) }
+    }
+
+    fun bindGoogleAccount(email: String, displayName: String = email.substringBefore("@")) {
+        mutateAndSave { current ->
+            current.copy(
+                account = current.account.copy(
+                    email = email.trim(),
+                    displayName = displayName.trim().ifEmpty { "Primary Account" },
+                    lastSyncedEpochMillis = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun selectPlanTier(tier: GooglePlanTier) {
+        mutateAndSave { current ->
+            val newProfile = PlanPresets.defaultProfileFor(
+                tier = tier,
+                existingEmail = current.account.email,
+                existingName = current.account.displayName,
+                existingApiKey = current.account.geminiApiKey
+            )
+            val (newPools, newBuckets) = PlanPresets.buildPoolsAndBucketsForPlan(tier, seedDemoUsage = true)
+            current.copy(account = newProfile, pools = newPools, buckets = newBuckets)
+        }
+    }
+
+    fun updateGeminiApiKey(apiKey: String) {
+        mutateAndSave { current ->
+            current.copy(account = current.account.copy(geminiApiKey = apiKey.trim()))
+        }
+    }
+
+    /**
+     * Deducts usage from the bucket's PARENT SHARED POOL using `deltaActions * costPerAction`,
+     * so every sibling model sharing that pool immediately updates together!
+     */
+    fun adjustBucketUsage(bucketId: String, deltaActions: Double) {
+        mutateAndSave { current ->
+            val bucket = current.buckets.find { it.id == bucketId } ?: return@mutateAndSave current
+            if (bucket.isLockedOnCurrentPlan) return@mutateAndSave current
+            val deltaPoolUnits = deltaActions * bucket.costPerAction
+            val updatedPools = current.pools.map { p ->
+                if (p.poolId == bucket.poolId && !p.isLockedOnCurrentPlan) {
+                    p.copy(usedUnits = (p.usedUnits + deltaPoolUnits).coerceIn(0.0, p.limitUnits))
+                } else {
+                    p
+                }
+            }
+            current.copy(
+                pools = updatedPools,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    fun setBucketRemaining(bucketId: String, remainingActions: Double) {
+        mutateAndSave { current ->
+            val bucket = current.buckets.find { it.id == bucketId } ?: return@mutateAndSave current
+            if (bucket.isLockedOnCurrentPlan) return@mutateAndSave current
+            val targetRemainingUnits = if (bucket.unitTh.contains("%")) {
+                remainingActions // already a pool percentage (0..100)
+            } else {
+                remainingActions * bucket.costPerAction
+            }
+            val updatedPools = current.pools.map { p ->
+                if (p.poolId == bucket.poolId && !p.isLockedOnCurrentPlan) {
+                    val clampedRem = targetRemainingUnits.coerceIn(0.0, p.limitUnits)
+                    p.copy(usedUnits = (p.limitUnits - clampedRem).coerceIn(0.0, p.limitUnits))
+                } else {
+                    p
+                }
+            }
+            current.copy(
+                pools = updatedPools,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    fun setPoolRemainingPercent(poolId: String, remainingPercent: Double) {
+        mutateAndSave { current ->
+            val updatedPools = current.pools.map { p ->
+                if (p.poolId == poolId && !p.isLockedOnCurrentPlan) {
+                    val rem = p.limitUnits * (remainingPercent.coerceIn(0.0, 100.0) / 100.0)
+                    p.copy(usedUnits = (p.limitUnits - rem).coerceIn(0.0, p.limitUnits))
+                } else {
+                    p
+                }
+            }
+            current.copy(
+                pools = updatedPools,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    fun resetAllQuotasFresh() {
+        mutateAndSave { current ->
+            val (freshPools, freshBuckets) = PlanPresets.buildPoolsAndBucketsForPlan(
+                tier = current.account.planTier,
+                seedDemoUsage = false
+            )
+            current.copy(
+                pools = freshPools,
+                buckets = freshBuckets,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    fun simulateLowQuotaStressMode() {
+        mutateAndSave { current ->
+            val stressedPools = current.pools.map { p ->
+                if (p.isLockedOnCurrentPlan) p
+                else {
+                    val ratio = when (p.poolId) {
+                        PlanPresets.POOL_FLOW_CREDITS, PlanPresets.POOL_AGY_CLAUDE, PlanPresets.POOL_GEMINI_APP -> 0.96
+                        else -> 0.93
+                    }
+                    p.copy(usedUnits = (p.limitUnits * ratio).coerceIn(0.0, p.limitUnits))
+                }
+            }
+            current.copy(
+                pools = stressedPools,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    /**
+     * Imports usage snapshots pasted by the user from Antigravity `/usage`, Gemini Settings > Usage Limits,
+     * Flow Credits, NotebookLM, or Android Studio API — writing directly into the TRUE SHARED POOLS!
+     */
+    fun importUsageText(rawInput: String): String {
+        val text = rawInput.trim()
+        if (text.isEmpty()) return "ไม่พบข้อมูลสำหรับนำเข้า"
+
+        var updatedCount = 0
+        mutateAndSave { current ->
+            val pools = current.pools.toMutableList()
+
+            fun setPoolPct(poolId: String, pctRemaining: Double) {
+                val idx = pools.indexOfFirst { it.poolId == poolId }
+                if (idx >= 0 && !pools[idx].isLockedOnCurrentPlan) {
+                    val p = pools[idx]
+                    val rem = p.limitUnits * (pctRemaining.coerceIn(0.0, 100.0) / 100.0)
+                    pools[idx] = p.copy(usedUnits = (p.limitUnits - rem).coerceIn(0.0, p.limitUnits))
+                    updatedCount++
+                }
+            }
+
+            fun setPoolAbs(poolId: String, absRemaining: Double) {
+                val idx = pools.indexOfFirst { it.poolId == poolId }
+                if (idx >= 0 && !pools[idx].isLockedOnCurrentPlan) {
+                    val p = pools[idx]
+                    val rem = absRemaining.coerceIn(0.0, p.limitUnits)
+                    pools[idx] = p.copy(usedUnits = (p.limitUnits - rem).coerceIn(0.0, p.limitUnits))
+                    updatedCount++
+                }
+            }
+
+            val rules: List<Pair<Regex, (Double) -> Unit>> = listOf(
+                Regex("""(?:agy|antigravity|neon|carbon|helium)\D{0,18}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_GEMINI, v) },
+                Regex("""(?:claude|opus|sonnet)\D{0,18}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_CLAUDE, v) },
+                Regex("""gemini(?:\s*app)?\D{0,18}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_GEMINI_APP, v) },
+                Regex("""notebook\D{0,20}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_NOTEBOOK_LM, v) },
+                Regex("""flow\D{0,20}(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, v) },
+                Regex("""android\s*studio\D{0,20}(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> setPoolAbs(PlanPresets.POOL_ANDROID_STUDIO, v) },
+                Regex("""ai\s*studio\D{0,20}(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> setPoolAbs(PlanPresets.POOL_AI_STUDIO, v) },
+                Regex("""whisk\D{0,15}(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> setPoolAbs(PlanPresets.POOL_WHISK, v) }
+            )
+
+            rules.forEach { (regex, applyFn) ->
+                regex.find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let(applyFn)
+            }
+
+            current.copy(
+                pools = pools,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+
+        return if (updatedCount > 0) {
+            "ซิงค์ Pool สำเร็จ $updatedCount รายการ! ทุกโมเดลใน Pool เดียวกันอัปเดตตามทันที 🌿"
+        } else {
+            "ยังจับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, Claude 40%, Flow 720, Android Studio 180"
+        }
+    }
+
+    suspend fun askAdvisor(question: String): String {
+        val userMsg = AdvisorMessage(
+            id = UUID.randomUUID().toString(),
+            isUser = true,
+            text = question.trim()
+        )
+        mutateAndSave { it.copy(messages = (it.messages + userMsg).takeLast(30)) }
+
+        val reply = VoiceAdvisorResponder.answerQuestion(question, _state.value)
+        val botMsg = AdvisorMessage(
+            id = UUID.randomUUID().toString(),
+            isUser = false,
+            text = reply
+        )
+        mutateAndSave { it.copy(messages = (it.messages + botMsg).takeLast(30)) }
+        return reply
+    }
+}

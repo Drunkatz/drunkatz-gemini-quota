@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Catnip Quota</string>
+    <string name="overlay_channel_name">Catnip Quota Floating Cat</string>
+    <string name="overlay_channel_desc">แสดงแมวเมาแคทนิปถือโถโควต้า Google AI ลอยบนหน้าจอ</string>
+</resources>
