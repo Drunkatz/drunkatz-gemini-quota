@@ -545,7 +545,7 @@ fun HomeJarScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${catPools.size} Pool ใช้งานได้" + if (unusedInCat > 0) " • 🟢 Pool ว่าง 100% ($unusedInCat)" else " • แชร์ Pool ร่วมกัน",
+                            text = "${catPools.size} Pool ใช้งานได้" + if (unusedInCat > 0) " • 🟢 Pool ว่าง 100% ($unusedInCat)" else " • แชร์ Pool 2 ชั้น",
                             color = CatnipColors.TextSecondary,
                             fontSize = 12.sp
                         )
@@ -567,6 +567,35 @@ fun HomeJarScreen(
                     color = accent,
                     trackColor = Color.White.copy(alpha = 0.08f)
                 )
+                if (catPools.any { it.hasSecondaryWindow }) {
+                    Spacer(Modifier.height(8.dp))
+                    catPools.take(2).forEach { pool ->
+                        if (pool.hasSecondaryWindow) {
+                            val secLabel = pool.secondaryLabelTh.ifBlank {
+                                pool.secondaryWindowType?.shortLabelTh ?: "รอง"
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "⏱️ ${pool.windowType.shortLabelTh}: ${pool.primaryRemainingPercent}%",
+                                    color = ratioColor(pool.primaryRemainingRatio),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "📆 $secLabel: ${pool.secondaryRemainingPercent}%",
+                                    color = ratioColor(pool.secondaryRemainingRatio),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

@@ -38,7 +38,18 @@
     const demo = (lim, r, lock = false) => (!seedDemo || lock || lim <= 0) ? 0 : Math.min(lim, Math.max(0, Math.floor(lim * r)));
 
     const geminiLimit = 250 * p.mult;
+    const geminiWeekly = geminiLimit * 6;
     const nblmLimit = 100 * p.mult;
+    const nblmWeekly = nblmLimit * 5;
+    const asDaily = p.hasNeon ? 240 : 60;
+    const asMonthly = p.hasNeon ? 4500 : 1200;
+    const aiDaily = p.hasNeon ? 1000 : 500;
+    const aiMonthly = p.hasNeon ? 25000 : 12000;
+    const whiskDaily = 30 * Math.max(1, p.mult / 2);
+    const whiskWeekly = whiskDaily * 5;
+    const julesDaily = p.hasNeon ? 60 : 15;
+    const julesWeekly = julesDaily * 5;
+    const flowDailyBurst = Math.max(50, Math.round(p.flow * 0.25));
 
     return [
       {
@@ -48,11 +59,16 @@
         unitNameTh: 'CU',
         limitUnits: geminiLimit,
         usedUnits: demo(geminiLimit, 0.34),
-        windowLabel: 'รีเซ็ตทุก 5 ชม. (ในเพดานรายสัปดาห์)',
+        windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        secondaryWindowLabel: 'เพดานรายสัปดาห์',
+        secondaryLimitUnits: geminiWeekly,
+        secondaryUsedUnits: demo(geminiWeekly, 0.22),
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: true,
-        notesTh: 'แชร์ compute ก้อนเดียวกันทั้ง Neon, Carbon, Helium, Deep Research, Nano Banana 3 และ Veo!'
+        notesTh: 'แชร์ compute ก้อนเดียวกันทั้ง Neon, Carbon, Helium, Deep Research, Nano Banana 3 และ Veo — นับควบคู่ทั้งรอบ 5 ชม. และเพดานรายสัปดาห์!'
       },
       {
         poolId: POOL_IDS.AGY_GEMINI,
@@ -61,11 +77,16 @@
         unitNameTh: '% Pool',
         limitUnits: 100,
         usedUnits: demo(100, 0.36),
-        windowLabel: p.hasNeon ? 'รีเซ็ตทุก 5 ชม. (ในเพดานรายสัปดาห์)' : 'รีเซ็ตรายสัปดาห์',
-        resetAt: p.hasNeon ? reset5h : resetWeekly,
+        windowLabel: p.hasNeon ? 'รอบ 5 ชม.' : 'รายวัน',
+        resetAt: p.hasNeon ? reset5h : resetDaily,
+        secondaryWindowLabel: 'เพดานรายสัปดาห์',
+        secondaryLimitUnits: 100,
+        secondaryUsedUnits: demo(100, 0.24),
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 0.25,
         locked: false,
         shared: true,
-        notesTh: 'โมเดล Google ใน Antigravity แชร์ Pool เดียวกัน! ไม่ได้แยก 100% ต่อโมเดล (Carbon เผา ~2.2x, Neon 1x, Helium ~0.25x)'
+        notesTh: 'โมเดล Google ใน Antigravity แชร์ Pool เดียวกัน ครบทั้งรอบ 5 ชม. และเพดานรายสัปดาห์ (Carbon ~2.2x, Neon 1x, Helium ~0.25x)'
       },
       {
         poolId: POOL_IDS.AGY_CLAUDE,
@@ -74,11 +95,16 @@
         unitNameTh: '% Pool',
         limitUnits: p.hasClaude ? 100 : 0,
         usedUnits: demo(100, 0.52, !p.hasClaude),
-        windowLabel: 'รีเซ็ตทุก 5 ชม.',
+        windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        secondaryWindowLabel: p.hasClaude ? 'เพดานรายสัปดาห์' : '',
+        secondaryLimitUnits: p.hasClaude ? 100 : 0,
+        secondaryUsedUnits: demo(100, 0.31, !p.hasClaude),
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 0.25,
         locked: !p.hasClaude,
         shared: true,
-        notesTh: p.isWorkspace ? 'Workspace ใช้ผ่าน Org PAYG Credits ร่วมกันทั้ง Opus & Sonnet' : 'Opus 5.5 และ Sonnet 5.5 แชร์ Pool เดียวกัน (Opus เผาเร็วกว่า ~2.5x)'
+        notesTh: p.isWorkspace ? 'Workspace ใช้ผ่าน Org PAYG Credits ร่วมกันทั้ง Opus & Sonnet' : 'Opus 5.5 และ Sonnet 5.5 แชร์ Pool เดียวกันทั้งรอบ 5 ชม. และรายสัปดาห์ (Opus ~2.5x)'
       },
       {
         poolId: POOL_IDS.FLOW_CREDITS,
@@ -87,8 +113,13 @@
         unitNameTh: 'เครดิต',
         limitUnits: p.flow,
         usedUnits: demo(p.flow, 0.28),
-        windowLabel: p.id === 'FREE' ? 'รีเซ็ตรายวัน' : 'เครดิตรายเดือน',
+        windowLabel: p.id === 'FREE' ? 'รายวัน' : 'เครดิตรายเดือน',
         resetAt: p.id === 'FREE' ? resetDaily : resetMonthly,
+        secondaryWindowLabel: p.id === 'FREE' ? 'เพดานรายเดือน' : 'ลิมิตเร่งด่วนรายวัน',
+        secondaryLimitUnits: p.id === 'FREE' ? 500 : flowDailyBurst,
+        secondaryUsedUnits: p.id === 'FREE' ? demo(500, 0.22) : demo(flowDailyBurst, 0.20),
+        secondaryResetAt: p.id === 'FREE' ? resetMonthly : resetDaily,
+        secondaryBurnScale: 1,
         locked: false,
         shared: true,
         notesTh: `กระเป๋าเดียวใช้ร่วมกัน: 10วิ 720p = 30 cr | 360p = 10 cr | Veo Lite = ${p.hasUltra ? 5 : 10} cr`
@@ -100,21 +131,31 @@
         unitNameTh: 'CU',
         limitUnits: nblmLimit,
         usedUnits: demo(nblmLimit, 0.24),
-        windowLabel: 'รีเซ็ตทุก 5 ชม.',
+        windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        secondaryWindowLabel: 'เพดานรายสัปดาห์',
+        secondaryLimitUnits: nblmWeekly,
+        secondaryUsedUnits: demo(nblmWeekly, 0.18),
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: true,
-        notesTh: 'Audio Overview, Video Overview และ Chat หักจาก compute pool เดียวกัน!'
+        notesTh: 'Audio Overview, Video Overview และ Chat หักจาก compute pool เดียวกันทั้งรอบ 5 ชม. และรายสัปดาห์!'
       },
       {
         poolId: POOL_IDS.ANDROID_STUDIO,
         category: 'OTHERS',
         titleTh: 'Android Studio Gemini API (Pool แยกอิสระ)',
         unitNameTh: 'คำสั่ง',
-        limitUnits: p.hasNeon ? 240 : 60,
-        usedUnits: demo(p.hasNeon ? 240 : 60, 0.12),
-        windowLabel: 'รีเซ็ตรายวัน',
+        limitUnits: asDaily,
+        usedUnits: demo(asDaily, 0.12),
+        windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        secondaryWindowLabel: 'เพดานรายเดือน',
+        secondaryLimitUnits: asMonthly,
+        secondaryUsedUnits: demo(asMonthly, 0.16),
+        secondaryResetAt: resetMonthly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: false,
         notesTh: 'Pool แยกจาก Antigravity! ใช้ช่วยเขียนโค้ด/Compose UI ใน Android Studio'
@@ -124,10 +165,15 @@
         category: 'OTHERS',
         titleTh: 'Google AI Studio API (Pool แยกอิสระ 100%)',
         unitNameTh: 'req',
-        limitUnits: p.hasNeon ? 1000 : 500,
+        limitUnits: aiDaily,
         usedUnits: 0,
-        windowLabel: 'รีเซ็ตรายวัน',
+        windowLabel: 'รายวัน (API)',
         resetAt: resetDaily,
+        secondaryWindowLabel: 'เพดานรายเดือน',
+        secondaryLimitUnits: aiMonthly,
+        secondaryUsedUnits: 0,
+        secondaryResetAt: resetMonthly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: false,
         notesTh: 'Pool แยก 100% จากแอป Gemini & AGY — ใช้รันสคริปต์/สรุปเอกสารผ่าน API ได้เลย!'
@@ -137,10 +183,15 @@
         category: 'OTHERS',
         titleTh: 'Whisk Image Remix (Pool แยกอิสระ)',
         unitNameTh: 'ภาพ',
-        limitUnits: 30 * Math.max(1, p.mult / 2),
+        limitUnits: whiskDaily,
         usedUnits: 0,
-        windowLabel: 'รีเซ็ตรายวัน',
+        windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        secondaryWindowLabel: 'เพดานรายสัปดาห์',
+        secondaryLimitUnits: whiskWeekly,
+        secondaryUsedUnits: 0,
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: false,
         notesTh: 'Pool แยกจากแอป Gemini! รีมิกซ์ภาพปกได้โดยไม่กินรอบ 5 ชม. Gemini'
@@ -150,10 +201,15 @@
         category: 'OTHERS',
         titleTh: 'Jules & Gemini CLI (Pool แยกอิสระ)',
         unitNameTh: 'งาน',
-        limitUnits: p.hasNeon ? 60 : 15,
-        usedUnits: demo(p.hasNeon ? 60 : 15, 0.2),
-        windowLabel: 'รีเซ็ตรายวัน',
+        limitUnits: julesDaily,
+        usedUnits: demo(julesDaily, 0.2),
+        windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        secondaryWindowLabel: 'เพดานรายสัปดาห์',
+        secondaryLimitUnits: julesWeekly,
+        secondaryUsedUnits: demo(julesWeekly, 0.24),
+        secondaryResetAt: resetWeekly,
+        secondaryBurnScale: 1,
         locked: false,
         shared: false,
         notesTh: 'งานโค้ดอัตโนมัติใน GitHub & CLI แยกจาก Antigravity'
@@ -165,8 +221,13 @@
         unitNameTh: 'เซสชัน',
         limitUnits: p.hasUltra ? 10 : 0,
         usedUnits: 0,
-        windowLabel: 'รีเซ็ตรายวัน',
+        windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        secondaryWindowLabel: p.hasUltra ? 'เพดานรายเดือน' : '',
+        secondaryLimitUnits: p.hasUltra ? 150 : 0,
+        secondaryUsedUnits: 0,
+        secondaryResetAt: resetMonthly,
+        secondaryBurnScale: 1,
         locked: !p.hasUltra,
         shared: false,
         notesTh: 'สร้างโลก 3D โต้ตอบได้ (เฉพาะ Ultra)'
@@ -174,14 +235,46 @@
     ];
   }
 
-  function poolRemaining(pool) {
+  function hasSecondary(pool) {
+    return !!(pool && !pool.locked && pool.secondaryWindowLabel && pool.secondaryLimitUnits > 0);
+  }
+
+  function primaryRemaining(pool) {
     if (!pool || pool.locked || pool.limitUnits <= 0) return 0;
-    return Math.max(0, pool.limitUnits - pool.usedUnits);
+    return Math.max(0, pool.limitUnits - (pool.usedUnits || 0));
+  }
+
+  function primaryRatio(pool) {
+    if (!pool || pool.locked || pool.limitUnits <= 0) return 0;
+    return Math.min(1, Math.max(0, primaryRemaining(pool) / pool.limitUnits));
+  }
+
+  function secondaryRemaining(pool) {
+    if (!hasSecondary(pool)) return 0;
+    return Math.max(0, pool.secondaryLimitUnits - (pool.secondaryUsedUnits || 0));
+  }
+
+  function secondaryRatio(pool) {
+    if (!hasSecondary(pool)) return 1;
+    return Math.min(1, Math.max(0, secondaryRemaining(pool) / pool.secondaryLimitUnits));
+  }
+
+  function isSecondaryBottleneck(pool) {
+    return hasSecondary(pool) && secondaryRatio(pool) < primaryRatio(pool);
   }
 
   function poolRatio(pool) {
     if (!pool || pool.locked || pool.limitUnits <= 0) return 0;
-    return Math.min(1, Math.max(0, poolRemaining(pool) / pool.limitUnits));
+    return hasSecondary(pool) ? Math.min(primaryRatio(pool), secondaryRatio(pool)) : primaryRatio(pool);
+  }
+
+  function poolRemaining(pool) {
+    if (!pool || pool.locked || pool.limitUnits <= 0) return 0;
+    if (!hasSecondary(pool)) return primaryRemaining(pool);
+    if (String(pool.unitNameTh || '').includes('%')) {
+      return pool.limitUnits * poolRatio(pool);
+    }
+    return Math.min(primaryRemaining(pool), secondaryRemaining(pool));
   }
 
   function deriveBuckets(planId, pools) {
@@ -194,7 +287,7 @@
       const locked = modelLocked || !pool || pool.locked || pool.limitUnits <= 0;
       const isPct = unitTh.includes('%');
       const limit = locked ? 0 : (isPct ? pool.limitUnits : Math.floor(pool.limitUnits / cost));
-      const rem = locked ? 0 : (isPct ? poolRemaining(pool) : Math.floor(poolRemaining(pool) / cost));
+      const rem = locked ? 0 : (isPct ? Math.round(poolRemaining(pool)) : Math.floor(poolRemaining(pool) / cost));
       return {
         id, poolId, category: pool ? pool.category : 'OTHERS',
         subGroup, modelName, titleTh, unitTh, costPerAction: cost,
@@ -250,7 +343,15 @@
     if (!b || b.locked) return;
     const pool = state.pools.find((x) => x.poolId === b.poolId);
     if (!pool || pool.locked) return;
-    pool.usedUnits = Math.min(pool.limitUnits, Math.max(0, pool.usedUnits + deltaActions * b.costPerAction));
+    const deltaUnits = deltaActions * b.costPerAction;
+    pool.usedUnits = Math.min(pool.limitUnits, Math.max(0, pool.usedUnits + deltaUnits));
+    if (hasSecondary(pool)) {
+      const scale = typeof pool.secondaryBurnScale === 'number' ? pool.secondaryBurnScale : 1;
+      pool.secondaryUsedUnits = Math.min(
+        pool.secondaryLimitUnits,
+        Math.max(0, (pool.secondaryUsedUnits || 0) + deltaUnits * scale)
+      );
+    }
   }
 
   function moodStageFor(ratio) {
@@ -338,7 +439,7 @@
 
     // ONLY truly untouched independent pools! Never falsely flags Carbon/Sonnet!
     const unusedQuotas = activePools
-      .filter((x) => x.usedUnits <= 0.001)
+      .filter((x) => x.usedUnits <= 0.001 && (!hasSecondary(x) || (x.secondaryUsedUnits || 0) <= 0.001))
       .map((x) => ({
         poolId: x.poolId,
         category: x.category,
@@ -451,7 +552,17 @@
         (r.total10sVideos <= 2 ? '\n😵 เอื้อๆๆๆ คลิปใกล้หมดแล้ว สลับไป Kling 2.1 หรือ Runway Gen-4 เลย!' : '');
     }
     if (has('antigravity', 'agy', 'claude', 'คลาด', 'โค้ด', 'opus', 'neon', 'helium', 'carbon')) {
-      return `สถานะ Antigravity (Shared Pool จริง) 🚀\n• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen แชร์ร่วมกัน!): เหลือ ${r.agyGooglePct}%\n• Pool รวม Claude Models (Opus 5.5 + Sonnet 5.5 แชร์ร่วมกัน!): ${r.plan.hasClaude ? r.agyClaudePct + '%' : '🔒 ล็อกตามแพ็ก'}\n💡 ใช้ Helium งานย่อย (เผาช้ากว่า Carbon 9 เท่า / Neon 4 เท่า) และโยนงาน IDE ไป Android Studio API (${r.androidStudioCalls} คำสั่ง)!`;
+      const pG = r.pools.find((x) => x.poolId === POOL_IDS.AGY_GEMINI);
+      const pC = r.pools.find((x) => x.poolId === POOL_IDS.AGY_CLAUDE);
+      const gLine = hasSecondary(pG)
+        ? `${pG.windowLabel} ${Math.round(primaryRatio(pG) * 100)}% • ${pG.secondaryWindowLabel} ${Math.round(secondaryRatio(pG) * 100)}%`
+        : `${r.agyGooglePct}%`;
+      const cLine = !r.plan.hasClaude
+        ? '🔒 ล็อกตามแพ็ก'
+        : hasSecondary(pC)
+          ? `${pC.windowLabel} ${Math.round(primaryRatio(pC) * 100)}% • ${pC.secondaryWindowLabel} ${Math.round(secondaryRatio(pC) * 100)}%`
+          : `${r.agyClaudePct}%`;
+      return `สถานะ Antigravity (Shared Pool 2 ชั้น) 🚀\n• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen): ${gLine}\n• Pool รวม Claude Models (Opus 5.5 + Sonnet 5.5): ${cLine}\n💡 ใช้ Helium งานย่อย (เผาช้ากว่า Carbon 9 เท่า / Neon 4 เท่า) และโยนงาน IDE ไป Android Studio API (${r.androidStudioCalls} คำสั่ง)!`;
     }
     if (has('ค่ายอื่น', 'ย้าย', 'switch', 'alternative', 'หมด')) {
       return `เหมียวเช็กให้แล้วว่าควรย้ายค่ายไหม 🐾\n` +
@@ -464,9 +575,14 @@
     const text = String(raw || '').trim();
     if (!text) return { count: 0, msg: 'ยังไม่มีข้อความสำหรับนำเข้า' };
     let count = 0;
-    const setPct = (poolId, pct) => {
+    const setPct = (poolId, pct, secondary = false) => {
       const p = state.pools.find((x) => x.poolId === poolId);
-      if (p && !p.locked) {
+      if (!p || p.locked) return;
+      if (secondary && hasSecondary(p)) {
+        const rem = p.secondaryLimitUnits * (Math.min(100, Math.max(0, pct)) / 100);
+        p.secondaryUsedUnits = Math.max(0, p.secondaryLimitUnits - rem);
+        count++;
+      } else if (!secondary) {
         const rem = p.limitUnits * (Math.min(100, Math.max(0, pct)) / 100);
         p.usedUnits = Math.max(0, p.limitUnits - rem);
         count++;
@@ -481,6 +597,9 @@
       }
     };
     const rules = [
+      [/(?:agy|antigravity)\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, true)],
+      [/(?:claude|opus|sonnet)\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, true)],
+      [/gemini(?:\s*app)?\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, true)],
       [/(?:agy|antigravity|neon|carbon|helium)\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v)],
       [/(?:claude|opus|sonnet)\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v)],
       [/gemini(?:\s*app)?\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v)],
@@ -496,9 +615,13 @@
     }
     return {
       count,
-      msg: count > 0 ? `ซิงค์ Pool สำเร็จ ${count} รายการ! ทุกโมเดลใน Pool เดียวกันอัปเดตพร้อมกันทันที 🌿` : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, Claude 40%, Flow 720, Android Studio 180'
+      msg: count > 0 ? `ซิงค์ Pool สำเร็จ ${count} รายการ! ทุกโมเดลใน Pool เดียวกันอัปเดตพร้อมกันทันที 🌿` : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, AGY weekly 80%, Claude 40%, Flow 720'
     };
   }
 
-  return { PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction, poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, analyze, answerQuestion, importUsageText };
+  return {
+    PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction,
+    hasSecondary, primaryRemaining, primaryRatio, secondaryRemaining, secondaryRatio, isSecondaryBottleneck,
+    poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, analyze, answerQuestion, importUsageText
+  };
 });

@@ -71,20 +71,24 @@ object VoiceAdvisorResponder {
                 val pAs = state.poolById(PlanPresets.POOL_ANDROID_STUDIO)
                 val pAi = state.poolById(PlanPresets.POOL_AI_STUDIO)
                 "สถานะ Android Studio & Developer API (Pool แยกอิสระจาก AGY!) 🤖\n" +
-                    "• Android Studio Gemini API: เหลือ ${pAs?.remainingUnits?.toInt() ?: 0}/${pAs?.limitUnits?.toInt() ?: 0} คำสั่ง (${pAs?.remainingPercent ?: 0}%)\n" +
-                    "• Google AI Studio API: เหลือ ${pAi?.remainingUnits?.toInt() ?: 0}/${pAi?.limitUnits?.toInt() ?: 0} req/วัน (${pAi?.remainingPercent ?: 0}%)\n" +
+                    "• Android Studio API: รายวันเหลือ ${pAs?.primaryRemainingUnits?.toInt() ?: 0}/${pAs?.limitUnits?.toInt() ?: 0} (${pAs?.primaryRemainingPercent ?: 0}%) • รายเดือนเหลือ ${pAs?.secondaryRemainingPercent ?: 100}%\n" +
+                    "• Google AI Studio API: รายวันเหลือ ${pAi?.primaryRemainingUnits?.toInt() ?: 0}/${pAi?.limitUnits?.toInt() ?: 0} (${pAi?.primaryRemainingPercent ?: 0}%) • รายเดือนเหลือ ${pAi?.secondaryRemainingPercent ?: 100}%\n" +
                     "💡 แนะนำ: กระจายงาน Refactor/Compose UI มาทำใน Android Studio API จะช่วยเซฟ Pool รวม Antigravity ได้เยอะมาก!"
             }
 
             containsAny(q, "วีดิโอ", "วิดีโอ", "คลิป", "veo", "flow", "10 วิ", "tiktok", "reels", "shorts", "video") -> {
-                val flowCr = state.poolById(PlanPresets.POOL_FLOW_CREDITS)?.remainingUnits?.toInt() ?: 0
+                val pFlow = state.poolById(PlanPresets.POOL_FLOW_CREDITS)
+                val flowCr = pFlow?.remainingUnits?.toInt() ?: 0
+                val flowDual = if (pFlow != null && pFlow.hasSecondaryWindow) {
+                    " (${pFlow.windowType.shortLabelTh} ${pFlow.primaryRemainingPercent}% • ${pFlow.secondaryLabelTh} ${pFlow.secondaryRemainingPercent}%)"
+                } else ""
                 val altTip = if (report.totalVideo10sClips <= 2) {
                     "\n😵 เอื้อๆๆๆ โควต้าวิดีโอตึงแล้ว! แนะนำสลับไปใช้ Kling 2.1, Runway Gen-4 หรือ Hailuo แทนเลย"
                 } else {
                     "\n💡 ทริคเหมียว: เทสต์มุมกล้องใน Flow 360p (10 cr = สูงสุด ${report.flow10s360pClips} คลิป) ค่อยเจน 720p ตัวจริง จะคุ้มกว่าเผา Pool Gemini App (80 CU/คลิป)!"
                 }
                 "เหมียวเช็กโถวิดีโอ 10 วิ (แบบแชร์ Pool จริง) ให้แล้ว! 🎬\n" +
-                    "• กระเป๋าเครดิต Flow เหลือ $flowCr เครดิต → เลือกทำ 10 วิ 720p ได้ ${report.flow10s720pClips} คลิป หรือ 360p ได้ ${report.flow10s360pClips} คลิป หรือ Veo Lite ได้ ${report.flowVeoLiteClips} คลิป\n" +
+                    "• กระเป๋าเครดิต Flow เหลือ $flowCr เครดิต$flowDual → เลือกทำ 10 วิ 720p ได้ ${report.flow10s720pClips} คลิป หรือ 360p ได้ ${report.flow10s360pClips} คลิป หรือ Veo Lite ได้ ${report.flowVeoLiteClips} คลิป\n" +
                     "• รวมกับส่วนแบ่งจาก Gemini Pool → ทำคลิป 10 วิ 720p ได้ประมาณ ~${report.totalVideo10sClips} คลิปโดยไม่เบียดแชตหลัก!$altTip"
             }
 
@@ -92,14 +96,26 @@ object VoiceAdvisorResponder {
                 val pG = state.poolById(PlanPresets.POOL_AGY_GEMINI)
                 val pC = state.poolById(PlanPresets.POOL_AGY_CLAUDE)
                 val gReset = pG?.let { formatResetRemaining(it.resetEpochMillis) } ?: "-"
-                val cText = if (pC == null || pC.isLockedOnCurrentPlan) "🔒 ล็อกตามแพ็ก ${state.account.planTier.badgeShort}" else "เหลือ ${pC.remainingPercent}% (Opus เผา ~2.5x, Sonnet 1x)"
+                val gSecReset = pG?.takeIf { it.hasSecondaryWindow }?.let { formatResetRemaining(it.secondaryResetEpochMillis) } ?: "-"
+                val gLine = if (pG != null && pG.hasSecondaryWindow) {
+                    "${pG.windowType.shortLabelTh} เหลือ ${pG.primaryRemainingPercent}% (รีเซ็ต $gReset) • ${pG.secondaryLabelTh} เหลือ ${pG.secondaryRemainingPercent}% (รีเซ็ต $gSecReset)"
+                } else {
+                    "เหลือ ${report.agyGooglePoolPercent}% (รีเซ็ตใน $gReset)"
+                }
+                val cText = if (pC == null || pC.isLockedOnCurrentPlan) {
+                    "🔒 ล็อกตามแพ็ก ${state.account.planTier.badgeShort}"
+                } else if (pC.hasSecondaryWindow) {
+                    "${pC.windowType.shortLabelTh} ${pC.primaryRemainingPercent}% • ${pC.secondaryLabelTh} ${pC.secondaryRemainingPercent}% (Opus เผา ~2.5x, Sonnet 1x)"
+                } else {
+                    "เหลือ ${pC.remainingPercent}% (Opus เผา ~2.5x, Sonnet 1x)"
+                }
                 val advice = if (report.agyGooglePoolPercent < 25) {
                     "\n🚨 Pool AGY Google เหลือน้อยแล้ว! โยกไป Android Studio API (${report.androidStudioCallsRemaining} คำสั่งแยก Pool) หรือ Claude.ai / DeepSeek ชั่วคราวก่อน"
                 } else {
                     "\n🌿 จำไว้นะเหมียว: Neon, Carbon, Helium และ Hydrogen แชร์ Pool เดียวกัน! สั่งงานย่อยด้วย Helium (เผาช้ากว่า Neon 4 เท่า / Carbon 9 เท่า) จะยืดอายุ Pool ได้ยาวสุด!"
                 }
-                "สถานะ Antigravity (Shared Pool) ของ ${state.account.email} 🚀\n" +
-                    "• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen): เหลือ ${report.agyGooglePoolPercent}% (รีเซ็ตใน $gReset)\n" +
+                "สถานะ Antigravity (Shared Pool 2 ชั้น) ของ ${state.account.email} 🚀\n" +
+                    "• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen): $gLine\n" +
                     "• Pool รวม Claude Models (Opus 5.5 / Sonnet 5.5): $cText$advice"
             }
 

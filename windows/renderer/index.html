@@ -302,6 +302,24 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.pools) && parsed.pools.length) {
+            const presets = Object.fromEntries(
+              CatnipEngine.buildPools(parsed.planId || 'AI_PRO', Date.now(), true).map((x) => [x.poolId, x])
+            );
+            parsed.pools = parsed.pools.map((p) => {
+              const ref = presets[p.poolId];
+              if (ref && !CatnipEngine.hasSecondary(p) && CatnipEngine.hasSecondary(ref) && !p.locked) {
+                return {
+                  ...p,
+                  windowLabel: ref.windowLabel,
+                  secondaryWindowLabel: ref.secondaryWindowLabel,
+                  secondaryLimitUnits: ref.secondaryLimitUnits,
+                  secondaryUsedUnits: ref.secondaryUsedUnits,
+                  secondaryResetAt: ref.secondaryResetAt,
+                  secondaryBurnScale: ref.secondaryBurnScale
+                };
+              }
+              return p;
+            });
             state = { autoStartOnBoot: true, ...parsed };
           }
         }
@@ -501,9 +519,19 @@
       if (mode === 'full') {
         state.pools = CatnipEngine.buildPools(state.planId, Date.now(), false);
       } else if (mode === 'low') {
-        state.pools.forEach((p) => { if (!p.locked) p.usedUnits = Math.round(p.limitUnits * 0.80); });
+        state.pools.forEach((p) => {
+          if (!p.locked) {
+            p.usedUnits = Math.round(p.limitUnits * 0.80);
+            if (CatnipEngine.hasSecondary(p)) p.secondaryUsedUnits = Math.round(p.secondaryLimitUnits * 0.72);
+          }
+        });
       } else if (mode === 'empty') {
-        state.pools.forEach((p) => { if (!p.locked) p.usedUnits = Math.round(p.limitUnits * 0.96); });
+        state.pools.forEach((p) => {
+          if (!p.locked) {
+            p.usedUnits = Math.round(p.limitUnits * 0.96);
+            if (CatnipEngine.hasSecondary(p)) p.secondaryUsedUnits = Math.round(p.secondaryLimitUnits * 0.92);
+          }
+        });
       } else {
         state.pools = CatnipEngine.buildPools(state.planId, Date.now(), true);
       }
@@ -612,8 +640,8 @@
             <select id="sel-plan">${planOpts}</select>
           </div>
           <div class="card">
-            <div style="font-weight:800;font-size:13px;margin-bottom:6px">⚡ ซิงค์ตัวเลข Pool จริง (Paste agy /usage หรือ Gemini Usage)</div>
-            <textarea id="txt-sync" rows="3" placeholder="Gemini 70%, AGY 65%, Claude 40%, Flow 720, Android Studio 180"></textarea>
+            <div style="font-weight:800;font-size:13px;margin-bottom:6px">⚡ ซิงค์ตัวเลข Pool จริง (รองรับทั้งรอบสั้น & รายสัปดาห์)</div>
+            <textarea id="txt-sync" rows="3" placeholder="Gemini 70%, AGY 65%, AGY weekly 80%, Claude 40%, Flow 720, Android Studio 180"></textarea>
             <div class="btn-row" style="margin-top:8px">
               <button class="btn-sm mint" id="btn-do-sync">นำเข้าและอัปเดตทุก Pool</button>
               <button class="btn-sm" id="btn-probe-cli">🔍 ตรวจ agy / android CLI</button>
@@ -668,8 +696,17 @@
           const pRatio = CatnipEngine.poolRatio(pool);
           const pPct = Math.round(pRatio * 100);
           const pCol = CatnipCanvas.ratioColor(pRatio);
-          const pRem = Math.floor(CatnipEngine.poolRemaining(pool));
-          const untouched = !pool.locked && pool.usedUnits <= 0.001;
+          const p1Ratio = CatnipEngine.primaryRatio(pool);
+          const p1Pct = Math.round(p1Ratio * 100);
+          const p1Col = CatnipCanvas.ratioColor(p1Ratio);
+          const p1Rem = Math.floor(CatnipEngine.primaryRemaining(pool));
+          const hasSec = CatnipEngine.hasSecondary(pool);
+          const p2Ratio = CatnipEngine.secondaryRatio(pool);
+          const p2Pct = Math.round(p2Ratio * 100);
+          const p2Col = CatnipCanvas.ratioColor(p2Ratio);
+          const p2Rem = Math.floor(CatnipEngine.secondaryRemaining(pool));
+          const secBottle = CatnipEngine.isSecondaryBottleneck(pool);
+          const untouched = !pool.locked && pool.usedUnits <= 0.001 && (!hasSec || (pool.secondaryUsedUnits || 0) <= 0.001);
           const members = r.buckets.filter((b) => b.poolId === pool.poolId);
 
           return `
@@ -677,14 +714,30 @@
               <div class="bucket-row">
                 <div>
                   <span class="badge ${pool.shared ? '' : 'warn'}">${pool.shared ? '🔗 SHARED POOL' : '🟢 POOL แยกอิสระ'}</span>
+                  ${hasSec ? '<span class="badge" style="margin-left:4px;background:rgba(167,139,250,.2);color:#c4b5fd">2 ชั้นควบคู่</span>' : ''}
                   ${untouched ? '<span class="badge warn" style="margin-left:4px">ยังไม่เคยแตะ 100%</span>' : ''}
+                  ${secBottle ? '<span class="badge" style="margin-left:4px;background:rgba(255,94,126,.22);color:#ff5e7e">⚠️ ติดเพดานรอง</span>' : ''}
                   <div style="font-size:13px;font-weight:800;margin-top:4px">${pool.titleTh}</div>
                 </div>
-                ${pool.locked ? '<span class="badge lock">🔒 ล็อก</span>' : `<div style="text-align:right"><div style="font-size:16px;font-weight:800;color:${pCol}">${pPct}%</div><div style="font-size:10px;color:var(--muted)">${pRem}/${pool.limitUnits} ${pool.unitNameTh}</div></div>`}
+                ${pool.locked ? '<span class="badge lock">🔒 ล็อก</span>' : `<div style="text-align:right"><div style="font-size:16px;font-weight:800;color:${pCol}">${pPct}%</div><div style="font-size:9px;color:var(--muted)">ใช้งานได้จริง</div></div>`}
               </div>
               ${!pool.locked ? `
-                <div class="bar-bg"><div class="bar-fill" style="width:${pPct}%;background:${pCol}"></div></div>
-                <div style="font-size:10px;color:var(--muted);margin-bottom:4px">${pool.windowLabel} • รีเซ็ตใน ${CatnipEngine.formatReset(pool.resetAt)}</div>
+                <div style="margin-top:8px">
+                  <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px">
+                    <span style="font-weight:700;color:#e2e8f0">⏱️ ${pool.windowLabel} • รีเซ็ต ${CatnipEngine.formatReset(pool.resetAt)}</span>
+                    <span style="font-weight:800;color:${p1Col}">${p1Pct}% (${p1Rem}/${pool.limitUnits} ${pool.unitNameTh})</span>
+                  </div>
+                  <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${p1Pct}%;background:${p1Col}"></div></div>
+                </div>
+                ${hasSec ? `
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px">
+                      <span style="font-weight:700;color:#e2e8f0">📆 ${pool.secondaryWindowLabel} • รีเซ็ต ${CatnipEngine.formatReset(pool.secondaryResetAt)}</span>
+                      <span style="font-weight:800;color:${p2Col}">${p2Pct}% (${p2Rem}/${pool.secondaryLimitUnits} ${pool.unitNameTh})</span>
+                    </div>
+                    <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${p2Pct}%;background:${p2Col}"></div></div>
+                  </div>
+                ` : ''}
               ` : ''}
               <div style="font-size:10px;color:var(--muted)">${pool.notesTh}</div>
             </div>

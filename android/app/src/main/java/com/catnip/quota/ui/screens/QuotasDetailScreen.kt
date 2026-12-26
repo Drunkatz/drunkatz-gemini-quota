@@ -52,7 +52,7 @@ fun QuotasDetailScreen(
     selectedCategory: ServiceCategory?,
     onSelectCategory: (ServiceCategory?) -> Unit,
     onAdjustUsage: (String, Double) -> Unit,
-    onSetRemaining: (String, Double) -> Unit
+    onSetPoolWindows: (String, Double, Double?) -> Unit
 ) {
     var editingPool by remember { mutableStateOf<QuotaPool?>(null) }
 
@@ -95,7 +95,7 @@ fun QuotasDetailScreen(
             filteredPools.forEach { pool ->
                 val members = state.buckets.filter { it.poolId == pool.poolId }
 
-                // Authoritative Shared-Pool Master Card
+                // Authoritative Shared-Pool Master Card (with Dual Windows!)
                 item(key = "pool_${pool.poolId}") {
                     SharedPoolHeaderCard(
                         pool = pool,
@@ -120,8 +120,12 @@ fun QuotasDetailScreen(
     }
 
     editingPool?.let { targetPool ->
-        var sliderPct by remember(targetPool.poolId) { mutableFloatStateOf(targetPool.remainingPercent.toFloat()) }
-        val firstMember = state.buckets.firstOrNull { it.poolId == targetPool.poolId && !it.isLockedOnCurrentPlan }
+        var primarySliderPct by remember(targetPool.poolId) {
+            mutableFloatStateOf(targetPool.primaryRemainingPercent.toFloat())
+        }
+        var secondarySliderPct by remember(targetPool.poolId) {
+            mutableFloatStateOf(targetPool.secondaryRemainingPercent.toFloat())
+        }
         AlertDialog(
             onDismissRequest = { editingPool = null },
             containerColor = CatnipColors.BgCard,
@@ -137,43 +141,63 @@ fun QuotasDetailScreen(
                 Column {
                     Text(
                         if (targetPool.isSharedAcrossModels) {
-                            "ทุกโมเดล/ฟีเจอร์ใน Pool นี้จะอัปเดตตามสัดส่วนเดียวกันทันที!"
+                            "ทุกโมเดล/ฟีเจอร์ใน Pool นี้จะอัปเดตตามทันที (ปรับแยกได้ทั้ง 2 รอบเวลา!)"
                         } else {
-                            "Pool แยกอิสระ (${targetPool.windowType.labelTh})"
+                            "Pool แยกอิสระ (ปรับแยกได้ทั้งรอบสั้นและเพดานยาว)"
                         },
                         color = CatnipColors.TextSecondary,
                         fontSize = 12.sp
                     )
                     Spacer(Modifier.height(12.dp))
-                    val previewUnits = (targetPool.limitUnits * (sliderPct / 100f)).roundToInt()
+                    val previewPrimary = (targetPool.limitUnits * (primarySliderPct / 100f)).roundToInt()
                     Text(
-                        "คงเหลือ: ${sliderPct.roundToInt()}% ($previewUnits / ${targetPool.limitUnits.roundToInt()} ${targetPool.unitNameTh})",
+                        "⏱️ ${targetPool.windowType.shortLabelTh}: ${primarySliderPct.roundToInt()}% ($previewPrimary / ${targetPool.limitUnits.roundToInt()} ${targetPool.unitNameTh})",
                         color = CatnipColors.CatnipMint,
-                        fontSize = 15.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Slider(
-                        value = sliderPct,
-                        onValueChange = { sliderPct = it },
+                        value = primarySliderPct,
+                        onValueChange = { primarySliderPct = it },
                         valueRange = 0f..100f,
                         colors = SliderDefaults.colors(
                             thumbColor = CatnipColors.CatnipMint,
                             activeTrackColor = CatnipColors.CatnipMint
                         )
                     )
+
+                    if (targetPool.hasSecondaryWindow) {
+                        Spacer(Modifier.height(8.dp))
+                        val secTitle = targetPool.secondaryLabelTh.ifBlank {
+                            targetPool.secondaryWindowType?.shortLabelTh ?: "เพดานควบคู่"
+                        }
+                        val previewSec = (targetPool.secondaryLimitUnits * (secondarySliderPct / 100f)).roundToInt()
+                        Text(
+                            "📆 $secTitle: ${secondarySliderPct.roundToInt()}% ($previewSec / ${targetPool.secondaryLimitUnits.roundToInt()} ${targetPool.unitNameTh})",
+                            color = CatnipColors.CatnipCyan,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = secondarySliderPct,
+                            onValueChange = { secondarySliderPct = it },
+                            valueRange = 0f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = CatnipColors.CatnipCyan,
+                                activeTrackColor = CatnipColors.CatnipCyan
+                            )
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (firstMember != null) {
-                            val targetVal = if (firstMember.unitTh.contains("%")) {
-                                sliderPct.toDouble()
-                            } else {
-                                (targetPool.limitUnits * (sliderPct / 100.0)) / firstMember.costPerAction
-                            }
-                            onSetRemaining(firstMember.id, targetVal)
-                        }
+                        onSetPoolWindows(
+                            targetPool.poolId,
+                            primarySliderPct.toDouble(),
+                            if (targetPool.hasSecondaryWindow) secondarySliderPct.toDouble() else null
+                        )
                         editingPool = null
                     }
                 ) {
@@ -195,6 +219,8 @@ private fun SharedPoolHeaderCard(
     onCalibratePool: () -> Unit
 ) {
     val barColor = healthColor(pool.health)
+    val primaryColor = healthColor(pool.primaryHealth)
+    val secondaryColor = healthColor(pool.secondaryHealth)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -222,6 +248,17 @@ private fun SharedPoolHeaderCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
+                    if (pool.hasSecondaryWindow && !pool.isLockedOnCurrentPlan) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(CatnipColors.CatnipViolet.copy(alpha = 0.22f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text("2 ชั้นควบคู่", color = CatnipColors.CatnipViolet, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (pool.isUntouched) {
                         Spacer(Modifier.width(6.dp))
                         Box(
@@ -231,6 +268,17 @@ private fun SharedPoolHeaderCard(
                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) {
                             Text("ยังไม่เคยแตะ 100%", color = CatnipColors.WarningAmber, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (pool.isSecondaryBottleneck) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(CatnipColors.DangerCoral.copy(alpha = 0.22f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text("⚠️ ติดเพดานรอง", color = CatnipColors.DangerCoral, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -253,35 +301,91 @@ private fun SharedPoolHeaderCard(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "${pool.remainingUnits.toInt()}/${pool.limitUnits.toInt()} ${pool.unitNameTh}",
+                        text = "ใช้งานได้จริง",
                         color = CatnipColors.TextSecondary,
-                        fontSize = 10.sp
+                        fontSize = 9.sp
                     )
                 }
             }
         }
         if (!pool.isLockedOnCurrentPlan) {
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { pool.remainingRatio },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(7.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = barColor,
-                trackColor = Color.White.copy(alpha = 0.1f)
+            Spacer(Modifier.height(10.dp))
+            // Window 1: Primary (e.g., 5-hour rolling / Daily / Monthly)
+            DualWindowProgressRow(
+                badge = "⏱️ ${pool.windowType.shortLabelTh}",
+                percent = pool.primaryRemainingPercent,
+                ratio = pool.primaryRemainingRatio,
+                unitsLabel = "${pool.primaryRemainingUnits.toInt()}/${pool.limitUnits.toInt()} ${pool.unitNameTh}",
+                resetLabel = "รีเซ็ต ${VoiceAdvisorResponder.formatResetRemaining(pool.resetEpochMillis)}",
+                accent = primaryColor
             )
-            Spacer(Modifier.height(6.dp))
+            // Window 2: Secondary (e.g., Weekly Cap / Monthly Cap / Daily Burst)
+            if (pool.hasSecondaryWindow) {
+                Spacer(Modifier.height(8.dp))
+                val secTitle = pool.secondaryLabelTh.ifBlank {
+                    pool.secondaryWindowType?.shortLabelTh ?: "เพดานควบคู่"
+                }
+                DualWindowProgressRow(
+                    badge = "📆 $secTitle",
+                    percent = pool.secondaryRemainingPercent,
+                    ratio = pool.secondaryRemainingRatio,
+                    unitsLabel = "${pool.secondaryRemainingUnits.toInt()}/${pool.secondaryLimitUnits.toInt()} ${pool.unitNameTh}",
+                    resetLabel = "รีเซ็ต ${VoiceAdvisorResponder.formatResetRemaining(pool.secondaryResetEpochMillis)}",
+                    accent = secondaryColor
+                )
+            }
+            Spacer(Modifier.height(5.dp))
             Text(
-                text = "${pool.windowType.labelTh} • รีเซ็ตใน ${VoiceAdvisorResponder.formatResetRemaining(pool.resetEpochMillis)} • แตะเพื่อปรับ % Pool",
+                text = "แตะการ์ดเพื่อปรับ % ทั้ง 2 รอบเวลา",
                 color = CatnipColors.TextSecondary,
-                fontSize = 10.sp
+                fontSize = 9.5.sp
             )
         }
         if (pool.notesTh.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(pool.notesTh, color = CatnipColors.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
+    }
+}
+
+@Composable
+private fun DualWindowProgressRow(
+    badge: String,
+    percent: Int,
+    ratio: Float,
+    unitsLabel: String,
+    resetLabel: String,
+    accent: Color
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$badge • $resetLabel",
+                color = CatnipColors.TextPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "$percent% ($unitsLabel)",
+                color = accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { ratio },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(50)),
+            color = accent,
+            trackColor = Color.White.copy(alpha = 0.1f)
+        )
     }
 }
 

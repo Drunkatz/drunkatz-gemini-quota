@@ -82,6 +82,7 @@ import com.catnip.quota.CatnipQuotaApp
 import com.catnip.quota.MainActivity
 import com.catnip.quota.R
 import com.catnip.quota.advisor.ContentAdvisorEngine
+import com.catnip.quota.advisor.VoiceAdvisorResponder
 import com.catnip.quota.data.QuotaRepository
 import com.catnip.quota.model.QuotaDashboardState
 import com.catnip.quota.model.ServiceCategory
@@ -716,72 +717,159 @@ private fun ExpandedFloatingQuotaPanel(
             }
         } else {
             val category = ServiceCategory.entries[selectedTab - 1]
-            val buckets = state.bucketsFor(category)
+            val catPools = state.poolsFor(category)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp),
+                    .heightIn(max = 290.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 4.dp)
             ) {
-                items(buckets, key = { it.id }) { bucket ->
-                    val barColor = healthColor(bucket.health)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(CatnipColors.BgCard)
-                            .padding(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                catPools.forEach { pool ->
+                    val members = state.buckets.filter { it.poolId == pool.poolId }
+                    item(key = "float_pool_${pool.poolId}") {
+                        val pCol = healthColor(pool.health)
+                        val p1Col = healthColor(pool.primaryHealth)
+                        val p2Col = healthColor(pool.secondaryHealth)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF16243E))
+                                .border(1.dp, pCol.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                .padding(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "${bucket.subGroup} • ${bucket.modelName}",
-                                    color = CatnipColors.TextSecondary,
-                                    fontSize = 10.sp
+                                    text = pool.titleTh,
+                                    color = CatnipColors.TextPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = bucket.titleTh,
-                                    color = CatnipColors.TextPrimary,
+                                    text = if (pool.isLockedOnCurrentPlan) "🔒 ล็อก" else "${pool.remainingPercent}%",
+                                    color = if (pool.isLockedOnCurrentPlan) CatnipColors.LockedSlate else pCol,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                            if (bucket.isLockedOnCurrentPlan) {
-                                Text("🔒 ล็อก", color = CatnipColors.LockedSlate, fontSize = 11.sp)
-                            } else {
-                                Text(
-                                    text = "${bucket.remaining.toInt()}/${bucket.limit.toInt()}",
-                                    color = barColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CatnipColors.BgCardElevated)
-                                        .clickable { onAdjustBucket(bucket.id, bucket.quickStep) }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                            if (!pool.isLockedOnCurrentPlan) {
+                                Spacer(Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("-${bucket.quickStep.toInt()}", color = CatnipColors.CatnipMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "⏱️ ${pool.windowType.shortLabelTh}: ${pool.primaryRemainingPercent}%",
+                                        color = p1Col,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "รีเซ็ต ${VoiceAdvisorResponder.formatResetRemaining(pool.resetEpochMillis)}",
+                                        color = CatnipColors.TextSecondary,
+                                        fontSize = 9.5.sp
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { pool.primaryRemainingRatio },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    color = p1Col,
+                                    trackColor = Color.White.copy(alpha = 0.1f)
+                                )
+                                if (pool.hasSecondaryWindow) {
+                                    val secLabel = pool.secondaryLabelTh.ifBlank {
+                                        pool.secondaryWindowType?.shortLabelTh ?: "เพดานรอง"
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "📆 $secLabel: ${pool.secondaryRemainingPercent}%",
+                                            color = p2Col,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "รีเซ็ต ${VoiceAdvisorResponder.formatResetRemaining(pool.secondaryResetEpochMillis)}",
+                                            color = CatnipColors.TextSecondary,
+                                            fontSize = 9.5.sp
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { pool.secondaryRemainingRatio },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(50)),
+                                        color = p2Col,
+                                        trackColor = Color.White.copy(alpha = 0.1f)
+                                    )
                                 }
                             }
                         }
-                        if (!bucket.isLockedOnCurrentPlan) {
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { bucket.remainingRatio },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(50)),
-                                color = barColor,
-                                trackColor = Color.White.copy(alpha = 0.1f)
-                            )
+                    }
+
+                    items(members, key = { it.id }) { bucket ->
+                        val barColor = healthColor(bucket.health)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = if (pool.isSharedAcrossModels) 8.dp else 0.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CatnipColors.BgCard)
+                                .padding(9.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${bucket.subGroup} • ${bucket.modelName}",
+                                        color = CatnipColors.TextSecondary,
+                                        fontSize = 9.5.sp
+                                    )
+                                    Text(
+                                        text = bucket.titleTh,
+                                        color = CatnipColors.TextPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                if (bucket.isLockedOnCurrentPlan) {
+                                    Text("🔒 ล็อก", color = CatnipColors.LockedSlate, fontSize = 10.sp)
+                                } else {
+                                    Text(
+                                        text = if (bucket.unitTh.contains("%")) "${pool.remainingPercent}%" else "~${bucket.remaining.toInt()}",
+                                        color = barColor,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(CatnipColors.BgCardElevated)
+                                            .clickable { onAdjustBucket(bucket.id, bucket.quickStep) }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("-${bucket.quickStep.toInt()}", color = CatnipColors.CatnipMint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

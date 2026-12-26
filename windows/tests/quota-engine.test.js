@@ -40,11 +40,21 @@ assert.strictEqual(emptyReport.stage, 'KO_EMPTY');
 assert(emptyReport.moodTitle.includes('เอื้อ'));
 assert(emptyReport.shouldSwitch);
 
-// 6. Quick text import writes into true shared pools
-const res = engine.importUsageText('Gemini 75%, AGY 60%, Claude 40%, Flow 600, Android Studio 180', state);
-assert.strictEqual(res.count, 5);
+// 6. Quick text import writes into true shared pools (both 5h and weekly!)
+const res = engine.importUsageText('Gemini 75%, AGY 60%, AGY weekly 82%, Claude 40%, Flow 600, Android Studio 180', state);
+assert.strictEqual(res.count, 6);
 const report3 = engine.analyze(state);
 assert.strictEqual(report3.agyGooglePct, 60);
 assert.strictEqual(report3.agyClaudePct, 40);
 
-console.log('ALL SHARED-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+// 7. Dual-window bottleneck test: tight weekly cap overrides abundant 5h window!
+const agyPool = state.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+assert(engine.hasSecondary(agyPool), 'AGY pool MUST have secondary weekly window');
+agyPool.usedUnits = 15; // 85% left on 5h
+agyPool.secondaryUsedUnits = 88; // 12% left on weekly!
+assert.strictEqual(Math.round(engine.primaryRatio(agyPool) * 100), 85);
+assert.strictEqual(Math.round(engine.secondaryRatio(agyPool) * 100), 12);
+assert.strictEqual(Math.round(engine.poolRatio(agyPool) * 100), 12);
+assert(engine.isSecondaryBottleneck(agyPool), 'Secondary weekly cap MUST be flagged as bottleneck!');
+
+console.log('ALL DUAL-WINDOW SHARED-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');

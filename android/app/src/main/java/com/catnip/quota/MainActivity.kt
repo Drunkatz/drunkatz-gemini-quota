@@ -198,7 +198,9 @@ class MainActivity : ComponentActivity() {
                                 selectedCategory = selectedQuotaCategory,
                                 onSelectCategory = { selectedQuotaCategory = it },
                                 onAdjustUsage = { id, delta -> repository.adjustBucketUsage(id, delta) },
-                                onSetRemaining = { id, rem -> repository.setBucketRemaining(id, rem) }
+                                onSetPoolWindows = { poolId, primaryPct, secPct ->
+                                    repository.setPoolWindowsPercent(poolId, primaryPct, secPct)
+                                }
                             )
 
                             2 -> AdvisorVoiceScreen(

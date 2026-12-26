@@ -71,12 +71,16 @@ enum class ServiceCategory(
 }
 
 @Serializable
-enum class QuotaWindowType(val labelTh: String, val durationMillis: Long) {
-    ROLLING_5H("รีเซ็ตทุก 5 ชม. (ในเพดานรายสัปดาห์)", 5L * 60L * 60L * 1000L),
-    DAILY("รีเซ็ตรายวัน", 24L * 60L * 60L * 1000L),
-    WEEKLY("รีเซ็ตรายสัปดาห์", 7L * 24L * 60L * 60L * 1000L),
-    MONTHLY_CREDITS("เครดิตรายเดือน", 30L * 24L * 60L * 60L * 1000L),
-    STORAGE_OR_API("API / พื้นที่ (รายวัน)", 24L * 60L * 60L * 1000L)
+enum class QuotaWindowType(
+    val labelTh: String,
+    val shortLabelTh: String,
+    val durationMillis: Long
+) {
+    ROLLING_5H("รีเซ็ตทุก 5 ชม.", "รอบ 5 ชม.", 5L * 60L * 60L * 1000L),
+    DAILY("รีเซ็ตรายวัน", "รายวัน", 24L * 60L * 60L * 1000L),
+    WEEKLY("รีเซ็ตรายสัปดาห์", "รายสัปดาห์", 7L * 24L * 60L * 60L * 1000L),
+    MONTHLY_CREDITS("เครดิตรายเดือน", "รายเดือน", 30L * 24L * 60L * 60L * 1000L),
+    STORAGE_OR_API("API รายวัน", "รายวัน (API)", 24L * 60L * 60L * 1000L)
 }
 
 enum class QuotaHealth {
@@ -89,8 +93,8 @@ enum class QuotaHealth {
 
 /**
  * Represents a TRUE underlying quota pool in Google's ecosystem.
- * Multiple models/features inside the same pool (e.g., Antigravity Neon/Carbon/Helium/Hydrogen,
- * or Gemini App Neon/Helium/Images/Deep Research/Veo) share the EXACT SAME used/limit balance!
+ * Supports DUAL simultaneous rate-limit windows per pool (e.g., 5-hour rolling window + Weekly cap,
+ * or Daily limit + Monthly cap) so both quotas are tracked and displayed side-by-side!
  */
 @Serializable
 data class QuotaPool(
@@ -102,33 +106,91 @@ data class QuotaPool(
     val limitUnits: Double,
     val windowType: QuotaWindowType,
     val resetEpochMillis: Long,
+    val secondaryWindowType: QuotaWindowType? = null,
+    val secondaryUsedUnits: Double = 0.0,
+    val secondaryLimitUnits: Double = 0.0,
+    val secondaryResetEpochMillis: Long = 0L,
+    val secondaryLabelTh: String = "",
+    val secondaryBurnScale: Double = 1.0,
     val isLockedOnCurrentPlan: Boolean = false,
     val isSharedAcrossModels: Boolean = true,
     val notesTh: String = ""
 ) {
-    val remainingUnits: Double
+    val hasSecondaryWindow: Boolean
+        get() = secondaryWindowType != null && secondaryLimitUnits > 0.0
+
+    val primaryRemainingUnits: Double
         get() = if (isLockedOnCurrentPlan) 0.0 else max(0.0, limitUnits - usedUnits)
 
+    val primaryRemainingRatio: Float
+        get() {
+            if (isLockedOnCurrentPlan || limitUnits <= 0.0) return 0f
+            return (primaryRemainingUnits / limitUnits).toFloat().coerceIn(0f, 1f)
+        }
+
+    val primaryRemainingPercent: Int
+        get() = (primaryRemainingRatio * 100f).roundToInt()
+
+    val secondaryRemainingUnits: Double
+        get() = if (isLockedOnCurrentPlan || !hasSecondaryWindow) 0.0 else max(0.0, secondaryLimitUnits - secondaryUsedUnits)
+
+    val secondaryRemainingRatio: Float
+        get() {
+            if (isLockedOnCurrentPlan || !hasSecondaryWindow || secondaryLimitUnits <= 0.0) return 1f
+            return (secondaryRemainingUnits / secondaryLimitUnits).toFloat().coerceIn(0f, 1f)
+        }
+
+    val secondaryRemainingPercent: Int
+        get() = (secondaryRemainingRatio * 100f).roundToInt()
+
+    val isSecondaryBottleneck: Boolean
+        get() = hasSecondaryWindow && !isLockedOnCurrentPlan && secondaryRemainingRatio < primaryRemainingRatio
+
+    val primaryHealth: QuotaHealth
+        get() = healthForRatio(primaryRemainingRatio)
+
+    val secondaryHealth: QuotaHealth
+        get() = healthForRatio(secondaryRemainingRatio)
+
+    private fun healthForRatio(r: Float): QuotaHealth = when {
+        isLockedOnCurrentPlan -> QuotaHealth.LOCKED
+        r <= 0.001f -> QuotaHealth.DEPLETED
+        r < 0.25f -> QuotaHealth.LOW
+        r < 0.65f -> QuotaHealth.MODERATE
+        else -> QuotaHealth.ABUNDANT
+    }
+
+    /** Effective remaining ratio: bounded by the tighter of primary (e.g. 5h/daily) & secondary (e.g. weekly/monthly) */
     val remainingRatio: Float
         get() {
             if (isLockedOnCurrentPlan || limitUnits <= 0.0) return 0f
-            return (remainingUnits / limitUnits).toFloat().coerceIn(0f, 1f)
+            return if (hasSecondaryWindow) minOf(primaryRemainingRatio, secondaryRemainingRatio)
+            else primaryRemainingRatio
+        }
+
+    /** Effective usable units right now: capped by both primary and secondary windows */
+    val remainingUnits: Double
+        get() {
+            if (isLockedOnCurrentPlan || limitUnits <= 0.0) return 0.0
+            if (!hasSecondaryWindow) return primaryRemainingUnits
+            return if (unitNameTh.contains("%")) {
+                limitUnits * remainingRatio.toDouble()
+            } else {
+                minOf(primaryRemainingUnits, secondaryRemainingUnits)
+            }
         }
 
     val remainingPercent: Int
         get() = (remainingRatio * 100f).roundToInt()
 
     val isUntouched: Boolean
-        get() = !isLockedOnCurrentPlan && limitUnits > 0.0 && usedUnits <= 0.001
+        get() = !isLockedOnCurrentPlan &&
+            limitUnits > 0.0 &&
+            usedUnits <= 0.001 &&
+            (!hasSecondaryWindow || secondaryUsedUnits <= 0.001)
 
     val health: QuotaHealth
-        get() = when {
-            isLockedOnCurrentPlan -> QuotaHealth.LOCKED
-            remainingRatio <= 0.001f -> QuotaHealth.DEPLETED
-            remainingRatio < 0.25f -> QuotaHealth.LOW
-            remainingRatio < 0.65f -> QuotaHealth.MODERATE
-            else -> QuotaHealth.ABUNDANT
-        }
+        get() = healthForRatio(remainingRatio)
 }
 
 /**

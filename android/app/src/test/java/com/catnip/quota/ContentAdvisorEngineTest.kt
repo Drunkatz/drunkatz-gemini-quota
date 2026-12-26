@@ -123,4 +123,20 @@ class ContentAdvisorEngineTest {
         val a4Ans = VoiceAdvisorResponder.answerLocally("สรุปงานได้อีกกี่หน้า A4 / กี่ token?", state)
         assertTrue(a4Ans.contains("A4") && a4Ans.contains("tokens"))
     }
+
+    @Test
+    fun dualWindowPoolsTrackBothPrimaryAndSecondaryBottleneck() {
+        val (pools, _) = PlanPresets.buildPoolsAndBucketsForPlan(GooglePlanTier.AI_PRO, seedDemoUsage = true)
+        val agy = pools.first { it.poolId == PlanPresets.POOL_AGY_GEMINI }
+        assertTrue("AGY Google pool should have both 5h and weekly windows", agy.hasSecondaryWindow)
+        assertTrue(agy.primaryRemainingPercent in 1..99)
+        assertTrue(agy.secondaryRemainingPercent in 1..99)
+
+        // When secondary weekly cap drops below 5h window, effective remaining MUST be capped by weekly!
+        val tightWeekly = agy.copy(usedUnits = 15.0, secondaryUsedUnits = 88.0)
+        assertEquals(85, tightWeekly.primaryRemainingPercent)
+        assertEquals(12, tightWeekly.secondaryRemainingPercent)
+        assertEquals(12, tightWeekly.remainingPercent)
+        assertTrue(tightWeekly.isSecondaryBottleneck)
+    }
 }

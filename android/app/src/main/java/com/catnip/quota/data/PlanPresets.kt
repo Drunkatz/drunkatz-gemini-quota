@@ -120,10 +120,21 @@ object PlanPresets {
         }
 
         val geminiPoolLimit = 250.0 * mult // Free=250 CU, Plus=500 CU, Pro=1,000 CU, Ultra5x=5,000 CU, Ultra20x=20,000 CU
+        val geminiWeeklyLimit = geminiPoolLimit * 6.0
         val nblmPoolLimit = 100.0 * mult   // Shared NotebookLM 5h compute pool
+        val nblmWeeklyLimit = nblmPoolLimit * 5.0
+        val androidStudioDaily = if (hasNeon) 240.0 else 60.0
+        val androidStudioMonthly = if (hasNeon) 4500.0 else 1200.0
+        val aiStudioDaily = if (hasNeon) 1000.0 else 500.0
+        val aiStudioMonthly = if (hasNeon) 25000.0 else 12000.0
+        val whiskDaily = 30.0 * (mult / 2.0).coerceAtLeast(1.0)
+        val whiskWeekly = whiskDaily * 5.0
+        val julesDaily = if (hasNeon) 60.0 else 15.0
+        val julesWeekly = julesDaily * 5.0
+        val flowDailyBurst = (flowCredits * 0.25).coerceAtLeast(50.0)
 
         return listOf(
-            // 1. SHARED Gemini App Compute Pool
+            // 1. SHARED Gemini App Compute Pool (5h Rolling + Weekly Cap)
             QuotaPool(
                 poolId = POOL_GEMINI_APP,
                 category = ServiceCategory.GEMINI,
@@ -133,10 +144,16 @@ object PlanPresets {
                 limitUnits = geminiPoolLimit,
                 windowType = QuotaWindowType.ROLLING_5H,
                 resetEpochMillis = reset5h,
+                secondaryWindowType = QuotaWindowType.WEEKLY,
+                secondaryUsedUnits = demo(geminiWeeklyLimit, 0.22),
+                secondaryLimitUnits = geminiWeeklyLimit,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = true,
-                notesTh = "แชร์ compute ก้อนเดียวกันทั้ง Neon, Carbon, Helium, Deep Research, Nano Banana 3 และ Veo — ใช้ตัวไหนก็ลดจาก Pool นี้ร่วมกัน!"
+                notesTh = "แชร์ compute ก้อนเดียวกันทั้ง Neon, Carbon, Helium, Deep Research, Nano Banana 3 และ Veo — นับควบคู่ทั้งรอบ 5 ชม. และเพดานรายสัปดาห์!"
             ),
-            // 2. SHARED Antigravity Gemini Pool
+            // 2. SHARED Antigravity Gemini Pool (5h Rolling + Weekly Cap)
             QuotaPool(
                 poolId = POOL_AGY_GEMINI,
                 category = ServiceCategory.ANTIGRAVITY,
@@ -144,12 +161,18 @@ object PlanPresets {
                 unitNameTh = "% Pool",
                 usedUnits = demo(100.0, 0.36),
                 limitUnits = 100.0,
-                windowType = if (hasNeon) QuotaWindowType.ROLLING_5H else QuotaWindowType.WEEKLY,
-                resetEpochMillis = if (hasNeon) reset5h else resetWeekly,
+                windowType = if (hasNeon) QuotaWindowType.ROLLING_5H else QuotaWindowType.DAILY,
+                resetEpochMillis = if (hasNeon) reset5h else resetDaily,
+                secondaryWindowType = QuotaWindowType.WEEKLY,
+                secondaryUsedUnits = demo(100.0, 0.24),
+                secondaryLimitUnits = 100.0,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 0.25,
                 isSharedAcrossModels = true,
-                notesTh = "โมเดล Google ใน Antigravity ทุกตัวใช้ Pool ร่วมกัน! ไม่ได้แยก 100% ต่อโมเดล — แต่ละโมเดลมีอัตราการเผาต่างกัน (Carbon ~2.2x, Neon 1x, Helium ~0.25x)"
+                notesTh = "โมเดล Google ใน Antigravity ทุกตัวแชร์ Pool เดียวกัน ครบทั้งโควต้ารอบ 5 ชม. และเพดานรายสัปดาห์ (Carbon ~2.2x, Neon 1x, Helium ~0.25x)"
             ),
-            // 3. SHARED Antigravity Claude / Partner Pool
+            // 3. SHARED Antigravity Claude / Partner Pool (5h Rolling + Weekly Cap)
             QuotaPool(
                 poolId = POOL_AGY_CLAUDE,
                 category = ServiceCategory.ANTIGRAVITY,
@@ -159,11 +182,17 @@ object PlanPresets {
                 limitUnits = if (hasClaudeInAgy) 100.0 else 0.0,
                 windowType = QuotaWindowType.ROLLING_5H,
                 resetEpochMillis = reset5h,
+                secondaryWindowType = if (hasClaudeInAgy) QuotaWindowType.WEEKLY else null,
+                secondaryUsedUnits = demo(100.0, 0.31, !hasClaudeInAgy),
+                secondaryLimitUnits = if (hasClaudeInAgy) 100.0 else 0.0,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 0.25,
                 isLockedOnCurrentPlan = !hasClaudeInAgy,
                 isSharedAcrossModels = true,
-                notesTh = if (tier.isWorkspace) "Workspace ใช้ผ่าน Organization PAYG Credits ร่วมกันทั้ง Opus & Sonnet" else "Opus 5.5 และ Sonnet 5.5 แชร์ Pool Claude ร่วมกัน (Opus เผาเร็วกว่า ~2.5x)"
+                notesTh = if (tier.isWorkspace) "Workspace ใช้ผ่าน Organization PAYG Credits ร่วมกันทั้ง Opus & Sonnet" else "Opus 5.5 และ Sonnet 5.5 แชร์ Pool Claude ร่วมกันทั้งรอบ 5 ชม. และรายสัปดาห์ (Opus เผาเร็วกว่า ~2.5x)"
             ),
-            // 4. SHARED Google Flow AI Credits Wallet
+            // 4. SHARED Google Flow AI Credits Wallet (Monthly Credits + Daily Burst / Free Daily + Monthly Cap)
             QuotaPool(
                 poolId = POOL_FLOW_CREDITS,
                 category = ServiceCategory.FLOW,
@@ -173,10 +202,16 @@ object PlanPresets {
                 limitUnits = flowCredits,
                 windowType = if (tier == GooglePlanTier.FREE) QuotaWindowType.DAILY else QuotaWindowType.MONTHLY_CREDITS,
                 resetEpochMillis = if (tier == GooglePlanTier.FREE) resetDaily else resetMonthly,
+                secondaryWindowType = if (tier == GooglePlanTier.FREE) QuotaWindowType.MONTHLY_CREDITS else QuotaWindowType.DAILY,
+                secondaryUsedUnits = if (tier == GooglePlanTier.FREE) demo(500.0, 0.22) else demo(flowDailyBurst, 0.20),
+                secondaryLimitUnits = if (tier == GooglePlanTier.FREE) 500.0 else flowDailyBurst,
+                secondaryResetEpochMillis = if (tier == GooglePlanTier.FREE) resetMonthly else resetDaily,
+                secondaryLabelTh = if (tier == GooglePlanTier.FREE) "เพดานรายเดือน" else "ลิมิตเร่งด่วนรายวัน",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = true,
                 notesTh = "กระเป๋าเครดิตเดียวใช้ร่วมกันทั้ง Omni Flash 1.2 (10วิ 720p=30cr / 360p=10cr), Veo 3.1 Lite (${if (hasUltra) 5 else 10}cr), 4K Upscale และ AGY Overage"
             ),
-            // 5. SHARED NotebookLM Compute Pool
+            // 5. SHARED NotebookLM Compute Pool (5h Rolling + Weekly Cap)
             QuotaPool(
                 poolId = POOL_NOTEBOOK_LM,
                 category = ServiceCategory.NOTEBOOK_LM,
@@ -186,19 +221,31 @@ object PlanPresets {
                 limitUnits = nblmPoolLimit,
                 windowType = QuotaWindowType.ROLLING_5H,
                 resetEpochMillis = reset5h,
+                secondaryWindowType = QuotaWindowType.WEEKLY,
+                secondaryUsedUnits = demo(nblmWeeklyLimit, 0.18),
+                secondaryLimitUnits = nblmWeeklyLimit,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = true,
-                notesTh = "แชตถามตอบ, Audio Overview และ Video Overview หักจาก compute pool เดียวกันรอบ 5 ชม."
+                notesTh = "แชตถามตอบ, Audio Overview และ Video Overview หักจาก compute pool เดียวกันทั้งรอบ 5 ชม. และเพดานรายสัปดาห์"
             ),
-            // 6. INDEPENDENT POOLS (truly separate quotas!)
+            // 6. INDEPENDENT POOLS (Daily + Monthly/Weekly Cap)
             QuotaPool(
                 poolId = POOL_ANDROID_STUDIO,
                 category = ServiceCategory.OTHERS,
                 titleTh = "Android Studio Gemini API (Pool แยกอิสระ)",
                 unitNameTh = "คำสั่ง",
-                usedUnits = demo(if (hasNeon) 240.0 else 60.0, 0.12),
-                limitUnits = if (hasNeon) 240.0 else 60.0,
+                usedUnits = demo(androidStudioDaily, 0.12),
+                limitUnits = androidStudioDaily,
                 windowType = QuotaWindowType.DAILY,
                 resetEpochMillis = resetDaily,
+                secondaryWindowType = QuotaWindowType.MONTHLY_CREDITS,
+                secondaryUsedUnits = demo(androidStudioMonthly, 0.16),
+                secondaryLimitUnits = androidStudioMonthly,
+                secondaryResetEpochMillis = resetMonthly,
+                secondaryLabelTh = "เพดานรายเดือน",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = false,
                 notesTh = "แยกโควต้าจาก Antigravity และแอป Gemini! ใช้ช่วยเขียนโค้ด/Compose UI ใน Android Studio"
             ),
@@ -208,9 +255,15 @@ object PlanPresets {
                 titleTh = "Google AI Studio API (Pool แยกอิสระ 100%)",
                 unitNameTh = "req",
                 usedUnits = 0.0, // Truly separate unused pool in demo!
-                limitUnits = if (hasNeon) 1000.0 else 500.0,
+                limitUnits = aiStudioDaily,
                 windowType = QuotaWindowType.STORAGE_OR_API,
                 resetEpochMillis = resetDaily,
+                secondaryWindowType = QuotaWindowType.MONTHLY_CREDITS,
+                secondaryUsedUnits = 0.0,
+                secondaryLimitUnits = aiStudioMonthly,
+                secondaryResetEpochMillis = resetMonthly,
+                secondaryLabelTh = "เพดานรายเดือน",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = false,
                 notesTh = "แยกโควต้าจากแอป Gemini & Antigravity 100% — ใช้ยิงสคริปต์/สรุปเอกสารผ่าน API ได้เลย"
             ),
@@ -220,9 +273,15 @@ object PlanPresets {
                 titleTh = "Whisk Image Remix (Pool แยกอิสระ)",
                 unitNameTh = "ภาพ",
                 usedUnits = 0.0, // Truly separate unused pool in demo!
-                limitUnits = 30.0 * (mult / 2.0).coerceAtLeast(1.0),
+                limitUnits = whiskDaily,
                 windowType = QuotaWindowType.DAILY,
                 resetEpochMillis = resetDaily,
+                secondaryWindowType = QuotaWindowType.WEEKLY,
+                secondaryUsedUnits = 0.0,
+                secondaryLimitUnits = whiskWeekly,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = false,
                 notesTh = "แยกโควต้าจาก Gemini App! รีมิกซ์ภาพปกได้โดยไม่กินรอบ 5 ชม. ของ Gemini"
             ),
@@ -231,10 +290,16 @@ object PlanPresets {
                 category = ServiceCategory.OTHERS,
                 titleTh = "Jules & Gemini CLI (Pool แยกอิสระ)",
                 unitNameTh = "งาน",
-                usedUnits = demo(if (hasNeon) 60.0 else 15.0, 0.20),
-                limitUnits = if (hasNeon) 60.0 else 15.0,
+                usedUnits = demo(julesDaily, 0.20),
+                limitUnits = julesDaily,
                 windowType = QuotaWindowType.DAILY,
                 resetEpochMillis = resetDaily,
+                secondaryWindowType = QuotaWindowType.WEEKLY,
+                secondaryUsedUnits = demo(julesWeekly, 0.24),
+                secondaryLimitUnits = julesWeekly,
+                secondaryResetEpochMillis = resetWeekly,
+                secondaryLabelTh = "เพดานรายสัปดาห์",
+                secondaryBurnScale = 1.0,
                 isSharedAcrossModels = false,
                 notesTh = "งานโค้ดอัตโนมัติใน GitHub & CLI แยกจาก Antigravity"
             ),
@@ -247,6 +312,12 @@ object PlanPresets {
                 limitUnits = if (hasUltra) 10.0 else 0.0,
                 windowType = QuotaWindowType.DAILY,
                 resetEpochMillis = resetDaily,
+                secondaryWindowType = if (hasUltra) QuotaWindowType.MONTHLY_CREDITS else null,
+                secondaryUsedUnits = 0.0,
+                secondaryLimitUnits = if (hasUltra) 150.0 else 0.0,
+                secondaryResetEpochMillis = resetMonthly,
+                secondaryLabelTh = "เพดานรายเดือน",
+                secondaryBurnScale = 1.0,
                 isLockedOnCurrentPlan = !hasUltra,
                 isSharedAcrossModels = false,
                 notesTh = "สร้างโลก 3D โต้ตอบได้ (เฉพาะแพ็กเกจ Google AI Ultra)"
@@ -330,7 +401,7 @@ object PlanPresets {
                 titleTh = titleTh,
                 unitTh = "% Pool รวม",
                 costPerAction = costPerAction,
-                used = if (locked) 0.0 else pool!!.usedUnits,
+                used = if (locked) 0.0 else (pool!!.limitUnits - pool.remainingUnits).coerceIn(0.0, pool.limitUnits),
                 limit = if (locked) 0.0 else pool!!.limitUnits,
                 windowType = pool?.windowType ?: QuotaWindowType.ROLLING_5H,
                 resetEpochMillis = pool?.resetEpochMillis ?: System.currentTimeMillis(),
