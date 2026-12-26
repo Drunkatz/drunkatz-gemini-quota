@@ -6,14 +6,17 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/catnip_quota_poster_v15_th.jpg" alt="Catnip Quota Jar Drunk Cat Promo Poster" width="460" />
+  <img src="docs/assets/catnip_poster_v16_th.jpg" alt="Catnip Quota Jar v1.6.0 Thai Poster" width="380" />
+  <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6.0 English Poster" width="380" />
 </p>
 
 ## ดาวน์โหลดทันที (v1.6.0 — Dual-Window Quota per Pool Edition 🎄✨)
 - 📱 **Android APK (`v1.6.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.6.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1wbMW4obQ5jDEJPdEe7mdd8TtvJIGK2lq/view)
 - 💻 **Windows Desktop Installer (`v1.6.0 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1wMPuAIvdE868KkrvRLYGNJNvF8lrOsGb/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🎨 **โปสเตอร์โฆษณาแมวเมา**: [ดู/ดาวน์โหลดบน GitHub](docs/assets/catnip_quota_poster_v15_th.jpg) • [Google Drive](https://drive.google.com/file/d/1N56l-0ZhWFbH_9qJL4HXCL9Y5t7GmIfb/view)
+- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6.0`**:
+  - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
+  - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
 - 🏷️ **หน้า Release Notes**: [v1.6.0 Dual-Window Quota Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.0)
 
 ---
