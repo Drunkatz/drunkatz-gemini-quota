@@ -287,14 +287,29 @@ object CatnipWidgetUpdater {
                         "🎬 ~${report.totalVideo10sClips} คลิป • 🎨 ~${report.totalImagesRemaining} ภาพ • 📄 ~${ContentAdvisorEngine.formatCompactInt(report.estimatedA4PagesRemaining)} A4"
                     )
                     setTextColor(R.id.widget_kpi_line, theme.kpiTextColor)
-                    val latestBot = state.messages.lastOrNull { !it.isUser }?.text
-                    val speechText = if (!latestBot.isNullOrBlank() && state.messages.size > 1) {
-                        "🐱 $latestBot"
+                    val latestBotMsg = state.messages.lastOrNull { !it.isUser && it.id != "welcome" }
+                    val isFreshVoiceReply = latestBotMsg != null &&
+                        (System.currentTimeMillis() - latestBotMsg.timestampMillis) <= 25_000L
+                    val isKoStage = ratio < 0.10f
+                    val floatComedyCaption = when {
+                        ratio >= 0.85f -> "เมาล้นขวดแล้วเหมียว!! 🌿🤪✨"
+                        ratio >= 0.35f -> "เคลิ้มกำลังดี~ ปั่นงานต่อ! 😸"
+                        ratio >= 0.10f -> "ของเริ่มขาด!! มือสั่นแล้ว! 😿💦"
+                        else -> "ไม่ไหวแล้ว catnip หมด... เอื้อๆๆๆ 😵💀"
+                    }
+                    val speechText = if (isFreshVoiceReply && !latestBotMsg?.text.isNullOrBlank()) {
+                        "🐱 ${latestBotMsg!!.text}"
                     } else {
-                        "🐱 ${report.catMoodTitleTh} — ${report.catMoodMessageTh}"
+                        floatComedyCaption
+                    }
+                    val speechColor = if (!isFreshVoiceReply && isKoStage) {
+                        if (state.widgetBgStyle == WidgetBgStyle.WHITE) Color.parseColor("#E11D48")
+                        else Color.parseColor("#FF5E7E")
+                    } else {
+                        theme.speechTextColor
                     }
                     setTextViewText(R.id.widget_cat_speech, speechText)
-                    setTextColor(R.id.widget_cat_speech, theme.speechTextColor)
+                    setTextColor(R.id.widget_cat_speech, speechColor)
                     setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
                     setOnClickPendingIntent(R.id.widget_mic_button, voicePendingIntent)
                 }
