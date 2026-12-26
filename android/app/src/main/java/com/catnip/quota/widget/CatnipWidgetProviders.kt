@@ -130,20 +130,36 @@ object CatnipWidgetUpdater {
     }
 
     /**
-     * Adapts automatically when a user resizes the widget on their launcher:
-     * - < 100dp wide or tall => 1x1 (cat + jar + % inside jar)
-     * - >= 180dp wide and >= 165dp tall => 3x3 (top speech bubble + cat/% + bottom-center mic)
-     * - Otherwise => 2x2 (cat + % quota + bottom-right mic)
+     * Adapts automatically when a user resizes the widget on their launcher.
+     * Note: On Android launchers, OPTION_APPWIDGET_MIN_WIDTH is portrait width,
+     * while OPTION_APPWIDGET_MAX_HEIGHT is portrait height (MIN_HEIGHT is landscape height!).
      */
     private fun resolveEffectiveSize(defaultSize: CatnipWidgetSize, options: Bundle?): CatnipWidgetSize {
         if (options == null) return defaultSize
-        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val portraitW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-        if (minW <= 0 || minH <= 0) return defaultSize
-        return when {
-            minW >= 180 && minH >= 165 -> CatnipWidgetSize.SIZE_3X3
-            minW < 100 || minH < 100 -> CatnipWidgetSize.SIZE_1X1
-            else -> CatnipWidgetSize.SIZE_2X2
+        val portraitH = maxOf(maxH, minH)
+        if (portraitW <= 0 || portraitH <= 0) return defaultSize
+
+        return when (defaultSize) {
+            CatnipWidgetSize.SIZE_3X3 -> when {
+                portraitW < 95 || portraitH < 95 -> CatnipWidgetSize.SIZE_1X1
+                portraitW < 155 || portraitH < 155 -> CatnipWidgetSize.SIZE_2X2
+                else -> CatnipWidgetSize.SIZE_3X3
+            }
+
+            CatnipWidgetSize.SIZE_2X2 -> when {
+                portraitW >= 195 && portraitH >= 195 -> CatnipWidgetSize.SIZE_3X3
+                portraitW < 95 || portraitH < 95 -> CatnipWidgetSize.SIZE_1X1
+                else -> CatnipWidgetSize.SIZE_2X2
+            }
+
+            CatnipWidgetSize.SIZE_1X1 -> when {
+                portraitW >= 195 && portraitH >= 195 -> CatnipWidgetSize.SIZE_3X3
+                portraitW >= 115 && portraitH >= 115 -> CatnipWidgetSize.SIZE_2X2
+                else -> CatnipWidgetSize.SIZE_1X1
+            }
         }
     }
 

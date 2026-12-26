@@ -1,4 +1,4 @@
-# Catnip Quota Jar (v1.5.1) 🐱🌿🎄
+# Catnip Quota Jar (v1.5.2) 🐱🌿🎄
 **แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment ครบทุก Pool — Android Home Screen Widget (1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ), Float ลอยหน้าจอแบบไม่บังคับ & Windows Desktop Installer**
 
 <p align="center">
@@ -9,16 +9,16 @@
   <img src="docs/assets/catnip_quota_poster_v15_th.jpg" alt="Catnip Quota Jar v1.5 Drunk Cat Promo Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v1.5.1 — Custom Theme Widgets & Float-Style Speech Bubble 🎄✨)
-- 📱 **Android APK (`v1.5.1`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.5.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1lZysyD1RT2oYd6f2ubOK9M0uAtpJ1n7Y/view)
+## ดาวน์โหลดทันที (v1.5.2 — Fixed 3×3 Speech Bubble & Custom Theme Widgets 🎄✨)
+- 📱 **Android APK (`v1.5.2`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.5.2.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1XAedungTGbr-dZ5cPfwBDRj4waESuRpK/view)
 - 💻 **Windows Desktop Installer (`v1.3.0 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1nmvxWlDsL55OYo7KDw4dOc0ALwrHz2jh/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
 - 🎨 **โปสเตอร์โฆษณาแมวเมา (`v1.5`)**: [ดู/ดาวน์โหลดบน GitHub](docs/assets/catnip_quota_poster_v15_th.jpg) • [Google Drive](https://drive.google.com/file/d/1N56l-0ZhWFbH_9qJL4HXCL9Y5t7GmIfb/view)
-- 🏷️ **หน้า Release Notes**: [v1.5.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.5.1)
+- 🏷️ **หน้า Release Notes**: [v1.5.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.5.2)
 
 ---
 
-## มีอะไรใหม่ใน v1.5.1 (Android)
+## มีอะไรใหม่ใน v1.5.2 (Android)
 - 🎨 **เลือกพื้นหลัง Widget ได้ 3 แบบทันที (`ใส / ขาว / ดำ`)** จากหน้าแรกของแอป (ปรับสีข้อความ เงา และบับเบิ้ลคำพูดให้อ่านชัดอัตโนมัติทุกธีม)
 - 📐 **อัปเกรดดีไซน์ Android Home Screen Widget ครบ 3 ขนาด (ยืดหดสลับโหมดอัตโนมัติ):**
   - **`3×3` (ขนาดเต็ม)**: **แถวบน** บับเบิ้ลคำพูดแมวเมาแบบเดียวกับตัว Float เป๊ะๆ (*"เมาล้นขวดแล้วเหมียว!! 🌿🤪✨"* / *"เคลิ้มกำลังดี~ ปั่นงานต่อ! 😸"* / *"ของเริ่มขาด!! มือสั่นแล้ว! 😿💦"* / *"ไม่ไหวแล้ว catnip หมด... เอื้อๆๆๆ 😵💀"*) + **แถวกลาง** แมวถือโถ & `%` โควต้า + **ตรงกลางล่าง** ปุ่มไมค์ (`🎤`) คุยได้ทันทีแม้ปิด Float!
