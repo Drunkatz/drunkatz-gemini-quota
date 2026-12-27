@@ -29,6 +29,11 @@
     PROJECT_GENIE: 'pool_project_genie'
   };
 
+  const DUR_5H = 5 * 60 * 60 * 1000;
+  const DUR_DAY = 24 * 60 * 60 * 1000;
+  const DUR_WEEK = 7 * 24 * 60 * 60 * 1000;
+  const DUR_MONTH = 30 * 24 * 60 * 60 * 1000;
+
   function buildPools(planId, now = Date.now(), seedDemo = true) {
     const p = PLANS[planId] || PLANS.AI_PRO;
     const reset5h = now + (3 * 60 + 42) * 60 * 1000;
@@ -61,10 +66,12 @@
         usedUnits: demo(geminiLimit, 0.34),
         windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        primaryDurationMs: DUR_5H,
         secondaryWindowLabel: 'เพดานรายสัปดาห์',
         secondaryLimitUnits: geminiWeekly,
         secondaryUsedUnits: demo(geminiWeekly, 0.22),
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 1,
         locked: false,
         shared: true,
@@ -79,10 +86,12 @@
         usedUnits: demo(100, 0.36),
         windowLabel: p.hasNeon ? 'รอบ 5 ชม.' : 'รายวัน',
         resetAt: p.hasNeon ? reset5h : resetDaily,
+        primaryDurationMs: p.hasNeon ? DUR_5H : DUR_DAY,
         secondaryWindowLabel: 'เพดานรายสัปดาห์',
         secondaryLimitUnits: 100,
         secondaryUsedUnits: demo(100, 0.24),
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 0.25,
         locked: false,
         shared: true,
@@ -97,10 +106,12 @@
         usedUnits: demo(100, 0.52, !p.hasClaude),
         windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        primaryDurationMs: DUR_5H,
         secondaryWindowLabel: p.hasClaude ? 'เพดานรายสัปดาห์' : '',
         secondaryLimitUnits: p.hasClaude ? 100 : 0,
         secondaryUsedUnits: demo(100, 0.31, !p.hasClaude),
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 0.25,
         locked: !p.hasClaude,
         shared: true,
@@ -115,10 +126,12 @@
         usedUnits: demo(p.flow, 0.28),
         windowLabel: p.id === 'FREE' ? 'รายวัน' : 'เครดิตรายเดือน',
         resetAt: p.id === 'FREE' ? resetDaily : resetMonthly,
+        primaryDurationMs: p.id === 'FREE' ? DUR_DAY : DUR_MONTH,
         secondaryWindowLabel: p.id === 'FREE' ? 'เพดานรายเดือน' : 'ลิมิตเร่งด่วนรายวัน',
         secondaryLimitUnits: p.id === 'FREE' ? 500 : flowDailyBurst,
         secondaryUsedUnits: p.id === 'FREE' ? demo(500, 0.22) : demo(flowDailyBurst, 0.20),
         secondaryResetAt: p.id === 'FREE' ? resetMonthly : resetDaily,
+        secondaryDurationMs: p.id === 'FREE' ? DUR_MONTH : DUR_DAY,
         secondaryBurnScale: 1,
         locked: false,
         shared: true,
@@ -133,10 +146,12 @@
         usedUnits: demo(nblmLimit, 0.24),
         windowLabel: 'รอบ 5 ชม.',
         resetAt: reset5h,
+        primaryDurationMs: DUR_5H,
         secondaryWindowLabel: 'เพดานรายสัปดาห์',
         secondaryLimitUnits: nblmWeekly,
         secondaryUsedUnits: demo(nblmWeekly, 0.18),
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 1,
         locked: false,
         shared: true,
@@ -151,10 +166,12 @@
         usedUnits: demo(asDaily, 0.12),
         windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
         secondaryWindowLabel: 'เพดานรายเดือน',
         secondaryLimitUnits: asMonthly,
         secondaryUsedUnits: demo(asMonthly, 0.16),
         secondaryResetAt: resetMonthly,
+        secondaryDurationMs: DUR_MONTH,
         secondaryBurnScale: 1,
         locked: false,
         shared: false,
@@ -169,10 +186,12 @@
         usedUnits: 0,
         windowLabel: 'รายวัน (API)',
         resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
         secondaryWindowLabel: 'เพดานรายเดือน',
         secondaryLimitUnits: aiMonthly,
         secondaryUsedUnits: 0,
         secondaryResetAt: resetMonthly,
+        secondaryDurationMs: DUR_MONTH,
         secondaryBurnScale: 1,
         locked: false,
         shared: false,
@@ -187,10 +206,12 @@
         usedUnits: 0,
         windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
         secondaryWindowLabel: 'เพดานรายสัปดาห์',
         secondaryLimitUnits: whiskWeekly,
         secondaryUsedUnits: 0,
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 1,
         locked: false,
         shared: false,
@@ -205,10 +226,12 @@
         usedUnits: demo(julesDaily, 0.2),
         windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
         secondaryWindowLabel: 'เพดานรายสัปดาห์',
         secondaryLimitUnits: julesWeekly,
         secondaryUsedUnits: demo(julesWeekly, 0.24),
         secondaryResetAt: resetWeekly,
+        secondaryDurationMs: DUR_WEEK,
         secondaryBurnScale: 1,
         locked: false,
         shared: false,
@@ -223,10 +246,12 @@
         usedUnits: 0,
         windowLabel: 'รายวัน',
         resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
         secondaryWindowLabel: p.hasUltra ? 'เพดานรายเดือน' : '',
         secondaryLimitUnits: p.hasUltra ? 150 : 0,
         secondaryUsedUnits: 0,
         secondaryResetAt: resetMonthly,
+        secondaryDurationMs: DUR_MONTH,
         secondaryBurnScale: 1,
         locked: !p.hasUltra,
         shared: false,
@@ -529,11 +554,100 @@
     };
   }
 
+  function inferDurationMs(label, fallbackMs) {
+    const s = String(label || '');
+    if (s.includes('5 ชม')) return DUR_5H;
+    if (s.includes('เดือน')) return DUR_MONTH;
+    if (s.includes('สัปดาห์')) return DUR_WEEK;
+    if (s.includes('วัน')) return DUR_DAY;
+    return fallbackMs;
+  }
+
+  function advanceWindow(resetAt, durationMs, now) {
+    const step = durationMs > 0 ? durationMs : DUR_DAY;
+    let next = resetAt || now;
+    if (next <= now) {
+      const cycles = Math.floor((now - next) / step) + 1;
+      next += cycles * step;
+    }
+    return next;
+  }
+
+  function applyAutoWindowResetsToList(list, now) {
+    if (!Array.isArray(list)) return false;
+    let changed = false;
+    for (const p of list) {
+      if (!p || p.locked) continue;
+      if (typeof p.resetAt === 'number' && p.resetAt <= now) {
+        const dur1 = p.primaryDurationMs || inferDurationMs(p.windowLabel, DUR_DAY);
+        p.usedUnits = 0;
+        p.resetAt = advanceWindow(p.resetAt, dur1, now);
+        changed = true;
+      }
+      if (hasSecondary(p) && typeof p.secondaryResetAt === 'number' && p.secondaryResetAt <= now) {
+        const dur2 = p.secondaryDurationMs || inferDurationMs(p.secondaryWindowLabel, DUR_WEEK);
+        p.secondaryUsedUnits = 0;
+        p.secondaryResetAt = advanceWindow(p.secondaryResetAt, dur2, now);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function applyAutoWindowResets(state, now = Date.now()) {
+    if (!state) return false;
+    const c1 = applyAutoWindowResetsToList(state.pools, now);
+    const c2 = applyAutoWindowResetsToList(state.realPoolsBackup, now);
+    return c1 || c2;
+  }
+
+  function setPoolWindowsPercent(state, poolId, primaryPct, secondaryPct) {
+    if (!state || !Array.isArray(state.pools)) return false;
+    const p = state.pools.find((x) => x.poolId === poolId);
+    if (!p || p.locked) return false;
+    const p1 = Math.min(100, Math.max(0, Number(primaryPct)));
+    if (!Number.isNaN(p1)) {
+      p.usedUnits = Math.max(0, p.limitUnits * (1 - p1 / 100));
+    }
+    if (hasSecondary(p) && secondaryPct !== undefined && secondaryPct !== null) {
+      const p2 = Math.min(100, Math.max(0, Number(secondaryPct)));
+      if (!Number.isNaN(p2)) {
+        p.secondaryUsedUnits = Math.max(0, p.secondaryLimitUnits * (1 - p2 / 100));
+      }
+    }
+    return true;
+  }
+
+  function resetAllPoolsToFull(state, now = Date.now()) {
+    if (!state) return;
+    state.pools = buildPools(state.planId, now, false);
+    state.realPoolsBackup = null;
+    state.simulationLabel = null;
+  }
+
+  function dualSummary(pool) {
+    if (!pool || pool.locked) return '🔒 ล็อกตามแพ็ก';
+    const p1 = `${pool.windowLabel} ${Math.round(primaryRatio(pool) * 100)}% (รีเซ็ต ${formatReset(pool.resetAt)})`;
+    if (!hasSecondary(pool)) return p1;
+    const p2 = `${pool.secondaryWindowLabel} ${Math.round(secondaryRatio(pool) * 100)}% (รีเซ็ต ${formatReset(pool.secondaryResetAt)})`;
+    const bottle = isSecondaryBottleneck(pool) ? ' ⚠️ติดเพดานรอง' : '';
+    return `${p1} | ${p2}${bottle}`;
+  }
+
   function answerQuestion(question, state) {
     const q = (question || '').toLowerCase();
     const r = analyze(state);
     const has = (...words) => words.some((w) => q.includes(w));
+    const byId = (id) => r.pools.find((x) => x.poolId === id);
 
+    if (has('รีเซ็ต', 'เมื่อไหร่', 'กี่โมง', 'สัปดาห์', 'รายเดือน', '2 ชั้น', 'reset', 'weekly', 'monthly')) {
+      const lines = r.pools
+        .filter((p) => !p.locked)
+        .slice(0, 6)
+        .map((p) => `• ${p.titleTh.split('(')[0].trim()}: ${dualSummary(p)}`)
+        .join('\n');
+      return `เช็กตารางโควต้า 2 รอบเวลาควบคู่ (รอบสั้น + เพดานสัปดาห์/เดือน) ⏱️📆\n${lines}`;
+    }
     if (has('ยังไม่ได้ใช้', 'ยังไม่ใช้', 'unused', 'คุ้ม', 'กระจาย', 'แพ็ก', 'pool')) {
       const list = r.unusedQuotas.length
         ? r.unusedQuotas.map((u) => `• 🟢 ${u.titleTh}: ${u.remainingLabel} (รีเซ็ตใน ${u.resetHint})`).join('\n')
@@ -541,28 +655,27 @@
       const tips = r.allocationTips.slice(0, 3).map((t) => `💡 ${t.titleTh}: ${t.detailTh}`).join('\n');
       return `เช็ก Pool แยกที่ยังไม่เคยแตะ (ไม่นับซ้ำโมเดลใน Pool เดียวกัน!) 🌿\n\n${list}\n\n${tips}`;
     }
+    if (has('notebook', 'โน้ตบุ๊ก', 'โน๊ตบุ๊ค', 'พอดแคสต์', 'podcast', 'audio')) {
+      const pNb = byId(POOL_IDS.NOTEBOOK_LM);
+      return `สถานะ NotebookLM (2 รอบควบคู่) 📓\n• ${dualSummary(pNb)}\n• ทำ Audio Overview ได้อีก ~${r.audioOverviews} ตอน (สูงสุด ${r.nblmMaxAudio} ตอนหากทุ่มทั้ง Pool)\n💡 โยนเอกสาร PDF หลายสิบหน้าไปสรุปใน NotebookLM เพื่อไม่กินรอบ 5 ชม. ของ Gemini App!`;
+    }
     if (has('a4', 'สรุปงาน', 'เอกสาร', 'token', 'โทเค็น', 'โทเคน', 'หน้า')) {
       return `คำนวณแบบไม่นับซ้ำ Pool ให้แล้ว! 📄🧮\n• สรุปเอกสารได้อีก ~${r.estimatedA4Pages.toLocaleString()} หน้า A4\n• ปริมาณ Token จริงรวมทุก Pool: ~${formatTokens(r.estimatedTokens)} tokens\n💡 โยน PDF ยาวๆ เข้า NotebookLM หรือ AI Studio API (Pool แยก) เพื่อไม่กิน Pool แชต Gemini!`;
     }
     if (has('android studio', 'แอนดรอยด์', 'ai studio', 'api')) {
-      return `สถานะ Android Studio & Developer API (Pool แยกจาก AGY!) 🤖\n• Android Studio Gemini API: เหลือ ${r.androidStudioCalls} คำสั่ง/วัน\n• Google AI Studio API: เหลือ ${r.aiStudioCalls} req/วัน\n💡 กระจายงาน Refactor/Compose UI มาทางนี้เพื่อเซฟ Pool รวม Antigravity!`;
+      const pAs = byId(POOL_IDS.ANDROID_STUDIO);
+      const pAi = byId(POOL_IDS.AI_STUDIO);
+      return `สถานะ Android Studio & Developer API (Pool แยกจาก AGY!) 🤖\n• Android Studio API: เหลือ ${r.androidStudioCalls} คำสั่ง (${dualSummary(pAs)})\n• Google AI Studio API: เหลือ ${r.aiStudioCalls} req (${dualSummary(pAi)})\n💡 กระจายงาน Refactor/Compose UI มาทางนี้เพื่อเซฟ Pool รวม Antigravity!`;
     }
     if (has('veo', 'วิดีโอ', 'วีดิโอ', 'คลิป', 'flow', '10 วิ', 'tiktok', 'reels')) {
-      return `โถวิดีโอ 10 วิ (แบบแชร์ Pool จริง) 🎬\n• Flow Wallet: เลือกทำ 10 วิ 720p ได้ ${r.flow10s720p} คลิป หรือ 360p ดราฟต์ ${r.flow10s360p} คลิป หรือ Veo Lite ${r.flowVeoLite} คลิป\n• รวมส่วนแบ่ง Gemini Pool → แนะนำ ~${r.total10sVideos} คลิป 720p โดยไม่เบียดแชตหลัก!` +
+      const pFlow = byId(POOL_IDS.FLOW_CREDITS);
+      return `โถวิดีโอ 10 วิ (แบบแชร์ Pool จริง 2 ชั้น) 🎬\n• Flow Wallet: ${dualSummary(pFlow)}\n• ทำคลิป 10 วิ 720p ได้ ${r.flow10s720p} คลิป หรือ 360p ดราฟต์ ${r.flow10s360p} คลิป หรือ Veo Lite ${r.flowVeoLite} คลิป\n• รวมส่วนแบ่ง Gemini Pool → แนะนำ ~${r.total10sVideos} คลิป 720p โดยไม่เบียดแชตหลัก!` +
         (r.total10sVideos <= 2 ? '\n😵 เอื้อๆๆๆ คลิปใกล้หมดแล้ว สลับไป Kling 2.1 หรือ Runway Gen-4 เลย!' : '');
     }
     if (has('antigravity', 'agy', 'claude', 'คลาด', 'โค้ด', 'opus', 'neon', 'helium', 'carbon')) {
-      const pG = r.pools.find((x) => x.poolId === POOL_IDS.AGY_GEMINI);
-      const pC = r.pools.find((x) => x.poolId === POOL_IDS.AGY_CLAUDE);
-      const gLine = hasSecondary(pG)
-        ? `${pG.windowLabel} ${Math.round(primaryRatio(pG) * 100)}% • ${pG.secondaryWindowLabel} ${Math.round(secondaryRatio(pG) * 100)}%`
-        : `${r.agyGooglePct}%`;
-      const cLine = !r.plan.hasClaude
-        ? '🔒 ล็อกตามแพ็ก'
-        : hasSecondary(pC)
-          ? `${pC.windowLabel} ${Math.round(primaryRatio(pC) * 100)}% • ${pC.secondaryWindowLabel} ${Math.round(secondaryRatio(pC) * 100)}%`
-          : `${r.agyClaudePct}%`;
-      return `สถานะ Antigravity (Shared Pool 2 ชั้น) 🚀\n• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen): ${gLine}\n• Pool รวม Claude Models (Opus 5.5 + Sonnet 5.5): ${cLine}\n💡 ใช้ Helium งานย่อย (เผาช้ากว่า Carbon 9 เท่า / Neon 4 เท่า) และโยนงาน IDE ไป Android Studio API (${r.androidStudioCalls} คำสั่ง)!`;
+      const pG = byId(POOL_IDS.AGY_GEMINI);
+      const pC = byId(POOL_IDS.AGY_CLAUDE);
+      return `สถานะ Antigravity (Shared Pool 2 ชั้น) 🚀\n• Pool รวม Google Models (Neon/Carbon/Helium/Hydrogen): ${dualSummary(pG)}\n• Pool รวม Claude Models (Opus 5.5 + Sonnet 5.5): ${dualSummary(pC)}\n💡 ใช้ Helium งานย่อย (เผาช้ากว่า Carbon 9 เท่า / Neon 4 เท่า) และโยนงาน IDE ไป Android Studio API (${r.androidStudioCalls} คำสั่ง)!`;
     }
     if (has('ค่ายอื่น', 'ย้าย', 'switch', 'alternative', 'หมด')) {
       return `เหมียวเช็กให้แล้วว่าควรย้ายค่ายไหม 🐾\n` +
@@ -622,6 +735,7 @@
   return {
     PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction,
     hasSecondary, primaryRemaining, primaryRatio, secondaryRemaining, secondaryRatio, isSecondaryBottleneck,
+    applyAutoWindowResets, setPoolWindowsPercent, resetAllPoolsToFull,
     poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, analyze, answerQuestion, importUsageText
   };
 });

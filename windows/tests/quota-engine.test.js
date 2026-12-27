@@ -57,4 +57,32 @@ assert.strictEqual(Math.round(engine.secondaryRatio(agyPool) * 100), 12);
 assert.strictEqual(Math.round(engine.poolRatio(agyPool) * 100), 12);
 assert(engine.isSecondaryBottleneck(agyPool), 'Secondary weekly cap MUST be flagged as bottleneck!');
 
+// 8. Auto-window reset test: expired 5h window resets cleanly while active weekly cap stays untouched!
+const t0 = 1_750_000_000_000;
+const resetPools = engine.buildPools('AI_PRO', t0, true);
+const resetState = { email: 't@gmail.com', planId: 'AI_PRO', pools: resetPools };
+const gem = resetState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP);
+gem.usedUnits = 600;
+gem.secondaryUsedUnits = 1500;
+const after6h = t0 + 6 * 60 * 60 * 1000; // past 5h reset, BEFORE 4-day weekly reset
+const changed1 = engine.applyAutoWindowResets(resetState, after6h);
+assert.strictEqual(changed1, true);
+assert.strictEqual(gem.usedUnits, 0, 'Primary 5h window MUST auto-reset to 0 when expired');
+assert.strictEqual(gem.secondaryUsedUnits, 1500, 'Secondary weekly window MUST NOT reset early!');
+assert(gem.resetAt > after6h, 'Next primary reset timestamp must advance into the future');
+
+// 9. Dual-slider calibration helper sets both windows accurately
+const okCal = engine.setPoolWindowsPercent(resetState, engine.POOL_IDS.AGY_GEMINI, 72, 44);
+assert.strictEqual(okCal, true);
+const agyCal = resetState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+assert.strictEqual(Math.round(engine.primaryRatio(agyCal) * 100), 72);
+assert.strictEqual(Math.round(engine.secondaryRatio(agyCal) * 100), 44);
+assert(engine.isSecondaryBottleneck(agyCal));
+
+// 10. Dual-window voice advisor reset-schedule & NotebookLM Q&A
+const resetAns = engine.answerQuestion('โควต้ารีเซ็ตเมื่อไหร่ สัปดาห์เหลือเท่าไหร่?', resetState);
+assert(resetAns.includes('2 รอบเวลาควบคู่'));
+const nbAns = engine.answerQuestion('NotebookLM เหลือกี่ตอน?', resetState);
+assert(nbAns.includes('NotebookLM'));
+
 console.log('ALL DUAL-WINDOW SHARED-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');

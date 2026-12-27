@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('catnipDesktop', {
   isElectron: true,
   setExpanded: (expand) => ipcRenderer.invoke('catnip:set-expanded', expand),
+  hideToTray: () => ipcRenderer.invoke('catnip:hide-to-tray'),
+  getSkipTaskbar: () => ipcRenderer.invoke('catnip:get-skip-taskbar'),
+  setSkipTaskbar: (enabled) => ipcRenderer.invoke('catnip:set-skip-taskbar', enabled),
   moveBy: (dx, dy) => ipcRenderer.invoke('catnip:move-by', dx, dy),
   getAutoStart: () => ipcRenderer.invoke('catnip:get-auto-start'),
   setAutoStart: (enabled) => ipcRenderer.invoke('catnip:set-auto-start', enabled),
@@ -16,5 +19,6 @@ contextBridge.exposeInMainWorld('catnipDesktop', {
   transcribeAudioGemini: (apiKey, mimeType, base64Audio) =>
     ipcRenderer.invoke('catnip:transcribe-audio-gemini', { apiKey, mimeType, base64Audio }),
   onCommand: (cb) => ipcRenderer.on('catnip:command', (_e, cmd) => cb(cmd)),
-  onAutoStartChanged: (cb) => ipcRenderer.on('catnip:autostart-changed', (_e, val) => cb(val))
+  onAutoStartChanged: (cb) => ipcRenderer.on('catnip:autostart-changed', (_e, val) => cb(val)),
+  onSkipTaskbarChanged: (cb) => ipcRenderer.on('catnip:skiptaskbar-changed', (_e, val) => cb(val))
 });

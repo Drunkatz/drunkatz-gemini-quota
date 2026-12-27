@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.6.1) 🐱🌿🎄
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ + Float) & Windows Desktop Installer**
+# Catnip Quota Jar (v1.6.2) 🐱🌿🎄
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ + Float) & Windows Desktop Installer (ย่อเก็บ System Tray ไม่รก Taskbar)**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,16 +10,25 @@
   <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.6.1 — Simulation Restore & Windows Mic Fix 🎄✨)
+## ดาวน์โหลดทันที (v1.6.2 — Windows Tray-Only & Full Android Parity 🎄✨)
+- 💻 **Windows Desktop Installer (`v1.6.2 .exe`, 81 MB — ย่อใส่ System Tray ไม่กินพื้นที่ Taskbar + ครบทุกฟีเจอร์เท่า Android)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1Qe0C_gqtxlnQG5XLHFfGWdQX19cyO2hc/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📱 **Android APK (`v1.6.1`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.6.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1OCb2cycz2An90e8Usy0po5Z2UbFRy41I/view)
-- 💻 **Windows Desktop Installer (`v1.6.1 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1-0f-gayWArNvj4Lb217HINtA4AglPIKy/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
 - 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
-- 🏷️ **หน้า Release Notes**: [v1.6.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.1)
+- 🏷️ **หน้า Release Notes**: [v1.6.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.2)
 
 ---
+
+## มีอะไรใหม่ใน v1.6.2 (Windows Desktop Parity + System Tray Mode)
+- 📌 **อยู่เฉพาะ System Tray ไม่กินพื้นที่ Taskbar (ค่าเริ่มต้นเปิดให้เลย!)**:
+  - ตั้งค่า `skipTaskbar: true` เป็นค่าเริ่มต้น ไม่โผล่เกะกะแถบ Taskbar พร้อมสลับเปิด/ปิดได้ทั้งในหน้าแอปและเมนูคลิกขวา System Tray
+  - เพิ่มปุ่ม **`📌` (ซ่อนลง System Tray)** บนหัวหน้าต่าง และกด `Alt+F4` จะพับเก็บลง System Tray แทนการปิดแอป (คลิกซ้ายไอคอนแมว 8-bit มุมขวาล่างเพื่อซ่อน/แสดงได้ทันที)
+- 🎨 **ธีมพื้นหลังตัวแมวลอย 3 แบบ (`🔲 ใส / ⬜ ขาว / ⬛ ดำ`)** เหมือน Android Widget เป๊ะ สลับได้จากหน้าหลักหรือเมนูคลิกขวา System Tray
+- 🎛️ **หน้าต่างปรับโควต้า 2 สไลเดอร์ (`🎛️ ปรับ 2 รอบ`)** ปรับ `%` คงเหลือของรอบสั้น (5 ชม./รายวัน) และเพดานยาว (รายสัปดาห์/รายเดือน) แยกอิสระในแต่ละ Pool ได้ทันทีเหมือน Android
+- ⏱️ **Auto-Reset 2 รอบเวลาอิสระ + ปุ่ม `♻️ รีเซ็ตโควต้าจริง 100%`**: เมื่อรอบ 5 ชม./รายวันครบกำหนด ระบบจะรีเซ็ตเฉพาะรอบนั้นให้อัตโนมัติโดยไม่ล้างเพดานรายสัปดาห์/รายเดือน
+- 🎤 **กดค้างที่ตัวแมวลอย = คุยไมค์ทันที (`Long-press >= 0.55 วิ`)** + เพิ่มเมนู `🎤 กดคุยผ่านไมค์กับแมวเมาทันที` ใน System Tray + คำตอบ 2 รอบเวลาสำหรับ Flow, NotebookLM, Android Studio API และตารางรีเซ็ต
 
 ## มีอะไรใหม่ใน v1.6.1 (Android + Windows)
 - 🔄 **แก้บั๊กโหมดจำลองโควต้า (`เต็ม 100% / ใกล้หมด`) + เพิ่มปุ่ม `↩️ แสดงสถานะปัจจุบัน` (Android & Windows)**:

@@ -7,41 +7,70 @@ const { exec, execFile } = require('child_process');
 let mainWindow = null;
 let tray = null;
 let isExpanded = false;
+let isQuitting = false;
 let activeMicProc = null;
 
-const BUBBLE_SIZE = { width: 220, height: 256 };
-const PANEL_SIZE = { width: 460, height: 740 };
+const BUBBLE_SIZE = { width: 224, height: 262 };
+const PANEL_SIZE = { width: 472, height: 750 };
 
 function getStorePath() {
   return path.join(app.getPath('userData'), 'catnip-quota-state.json');
 }
 
-function getAutoStartConfigPath() {
-  return path.join(app.getPath('userData'), 'catnip-autostart.json');
+function getPrefsPath() {
+  return path.join(app.getPath('userData'), 'catnip-window-prefs.json');
 }
 
-function readAutoStartEnabled() {
+function readWindowPrefs() {
+  const defaults = { autoStart: true, skipTaskbar: true };
   try {
-    const file = getAutoStartConfigPath();
+    const file = getPrefsPath();
     if (fs.existsSync(file)) {
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return Boolean(data.enabled);
+      return {
+        autoStart: typeof data.autoStart === 'boolean' ? data.autoStart : defaults.autoStart,
+        skipTaskbar: typeof data.skipTaskbar === 'boolean' ? data.skipTaskbar : defaults.skipTaskbar
+      };
+    }
+    // Migrate legacy autostart config if present
+    const legacy = path.join(app.getPath('userData'), 'catnip-autostart.json');
+    if (fs.existsSync(legacy)) {
+      const data = JSON.parse(fs.readFileSync(legacy, 'utf8'));
+      return { ...defaults, autoStart: Boolean(data.enabled) };
     }
   } catch (_) {}
-  return true; // Default ON: float Catnip Cat automatically at Windows startup
+  return defaults;
+}
+
+function saveWindowPrefs(partial) {
+  const next = { ...readWindowPrefs(), ...partial };
+  try {
+    fs.writeFileSync(getPrefsPath(), JSON.stringify(next), 'utf8');
+  } catch (_) {}
+  return next;
 }
 
 function applyAutoStart(enabled) {
   const value = Boolean(enabled);
-  try {
-    fs.writeFileSync(getAutoStartConfigPath(), JSON.stringify({ enabled: value }), 'utf8');
-  } catch (_) {}
+  saveWindowPrefs({ autoStart: value });
   try {
     app.setLoginItemSettings({
       openAtLogin: value,
       path: process.execPath
     });
   } catch (_) {}
+  rebuildTrayMenu();
+  return value;
+}
+
+function applySkipTaskbar(enabled) {
+  const value = Boolean(enabled);
+  saveWindowPrefs({ skipTaskbar: value });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.setSkipTaskbar(value);
+    } catch (_) {}
+  }
   rebuildTrayMenu();
   return value;
 }
@@ -70,6 +99,7 @@ function runPowerShellEncoded(script, timeoutMs = 14000) {
 function createWindow() {
   const display = screen.getPrimaryDisplay();
   const { width: sw, height: sh } = display.workAreaSize;
+  const prefs = readWindowPrefs();
 
   mainWindow = new BrowserWindow({
     width: BUBBLE_SIZE.width,
@@ -81,7 +111,7 @@ function createWindow() {
     alwaysOnTop: true,
     resizable: false,
     hasShadow: false,
-    skipTaskbar: false,
+    skipTaskbar: prefs.skipTaskbar, // Default true: lives cleanly in System Tray without cluttering Taskbar!
     backgroundColor: '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -92,37 +122,101 @@ function createWindow() {
 
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  mainWindow.setSkipTaskbar(prefs.skipTaskbar);
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
+  // Intercept Alt+F4 / close button -> minimize to System Tray cleanly instead of killing app
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+      rebuildTrayMenu();
+    }
+  });
+
+  mainWindow.on('show', () => rebuildTrayMenu());
+  mainWindow.on('hide', () => rebuildTrayMenu());
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
 
+function showWindowClean() {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  rebuildTrayMenu();
+}
+
+function hideWindowToTray() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  mainWindow.hide();
+  rebuildTrayMenu();
+  return true;
+}
+
 function rebuildTrayMenu() {
   if (!tray) return;
-  const autoStart = readAutoStartEnabled();
+  const prefs = readWindowPrefs();
+  const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+
   const menu = Menu.buildFromTemplate([
     {
-      label: 'แสดง / ซ่อนแมวเมาแคทนิป',
+      label: visible ? '📌 ซ่อนแมวเมาลง System Tray' : '🐱 แสดงแมวเมาลอยหน้าจอ',
       click: () => {
-        if (!mainWindow) return;
-        if (mainWindow.isVisible()) mainWindow.hide();
-        else mainWindow.show();
+        if (visible) hideWindowToTray();
+        else showWindowClean();
       }
     },
     {
-      label: 'เปิดหน้าหลักแอป (โถโควต้าเต็ม)',
+      label: '🏠 เปิดหน้าหลักแอป (โถโควต้าเต็ม)',
       click: () => {
-        if (!mainWindow) return;
-        mainWindow.show();
-        mainWindow.webContents.send('catnip:command', 'expand_home');
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'expand_home');
       }
     },
     {
-      label: 'เปิดแมวเมาลอยอัตโนมัติตั้งแต่เปิดเครื่อง Windows',
+      label: '🎤 กดคุยผ่านไมค์กับแมวเมาทันที',
+      click: () => {
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'voice_mic');
+      }
+    },
+    {
+      label: '🎨 ธีมพื้นหลังแมวลอย (ใส / ขาว / ดำ)',
+      submenu: [
+        {
+          label: '🔲 ใส (Transparent)',
+          click: () => mainWindow?.webContents.send('catnip:command', 'theme_transparent')
+        },
+        {
+          label: '⬜ ขาว (White)',
+          click: () => mainWindow?.webContents.send('catnip:command', 'theme_white')
+        },
+        {
+          label: '⬛ ดำ (Dark)',
+          click: () => mainWindow?.webContents.send('catnip:command', 'theme_black')
+        }
+      ]
+    },
+    { type: 'separator' },
+    {
+      label: '📌 ซ่อนจาก Taskbar (อยู่เฉพาะ System Tray)',
       type: 'checkbox',
-      checked: autoStart,
+      checked: prefs.skipTaskbar,
+      click: (item) => {
+        applySkipTaskbar(item.checked);
+        mainWindow?.webContents.send('catnip:skiptaskbar-changed', item.checked);
+      }
+    },
+    {
+      label: '🚀 เปิดแมวเมาลอยอัตโนมัติตั้งแต่เปิดเครื่อง Windows',
+      type: 'checkbox',
+      checked: prefs.autoStart,
       click: (item) => {
         applyAutoStart(item.checked);
         mainWindow?.webContents.send('catnip:autostart-changed', item.checked);
@@ -131,33 +225,66 @@ function rebuildTrayMenu() {
     { type: 'separator' },
     {
       label: '🔄 แสดงสถานะปัจจุบัน (คืนค่าโควต้าจริง)',
-      click: () => mainWindow?.webContents.send('catnip:command', 'demo_current')
+      click: () => {
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'demo_current');
+      }
     },
     {
       label: '🌿 จำลองโถเต็ม 100% (เมาล้นขวด!)',
-      click: () => mainWindow?.webContents.send('catnip:command', 'demo_full')
+      click: () => {
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'demo_full');
+      }
     },
     {
       label: '😵 จำลองโถหมด (เอื้อๆๆๆ)',
-      click: () => mainWindow?.webContents.send('catnip:command', 'demo_empty')
+      click: () => {
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'demo_empty');
+      }
     },
     { type: 'separator' },
-    { label: 'ออกจาก Catnip Quota (Tray เท่านั้น)', click: () => app.quit() }
+    {
+      label: '❌ ออกจาก Catnip Quota',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      }
+    }
   ]);
   tray.setContextMenu(menu);
 }
 
 function createTray() {
-  const iconDataUrl =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVQ4T2NkYGD4z0ABYBw1gGE0DBgZGBj+MzAwsDAwMPxH5jMwMDAwMjAw/GfEYjAjIyMjIyMjI7I4AwMDAyMjIyMDNjUwMDD8Z8BiAMNoGAxDAwMDAA81C/3H5s2HAAAAAElFTkSuQmCC';
-  const image = nativeImage.createFromDataURL(iconDataUrl);
+  const catImgPath = path.join(__dirname, 'renderer', 'maewmao_credit.png');
+  let image = null;
+  try {
+    if (fs.existsSync(catImgPath)) {
+      const loaded = nativeImage.createFromPath(catImgPath);
+      if (!loaded.isEmpty()) {
+        image = loaded.resize({ width: 32, height: 32, quality: 'best' });
+      }
+    }
+  } catch (_) {}
+  if (!image || image.isEmpty()) {
+    const fallbackUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVQ4T2NkYGD4z0ABYBw1gGE0DBgZGBj+MzAwsDAwMPxH5jMwMDAwMjAw/GfEYjAjIyMjIyMjI7I4AwMDAyMjIyMDNjUwMDD8Z8BiAMNoGAxDAwMDAA81C/3H5s2HAAAAAElFTkSuQmCC';
+    image = nativeImage.createFromDataURL(fallbackUrl);
+  }
   tray = new Tray(image);
-  tray.setToolTip('Catnip Quota Jar — แมวเมาโควต้า Google AI');
+  tray.setToolTip('Catnip Quota Jar — คลิกเพื่อแสดง/ซ่อนแมวเมา (คลิกขวาดูเมนู)');
   rebuildTrayMenu();
   tray.on('click', () => {
-    if (!mainWindow) return;
-    mainWindow.show();
-    mainWindow.focus();
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createWindow();
+      return;
+    }
+    if (mainWindow.isVisible()) {
+      hideWindowToTray();
+    } else {
+      showWindowClean();
+    }
   });
 }
 
@@ -190,13 +317,17 @@ ipcMain.handle('catnip:set-expanded', (_event, expand) => {
   return isExpanded;
 });
 
+ipcMain.handle('catnip:hide-to-tray', () => hideWindowToTray());
+ipcMain.handle('catnip:get-skip-taskbar', () => readWindowPrefs().skipTaskbar);
+ipcMain.handle('catnip:set-skip-taskbar', (_event, enabled) => applySkipTaskbar(enabled));
+
 ipcMain.handle('catnip:move-by', (_event, dx, dy) => {
   if (!mainWindow) return;
   const [x, y] = mainWindow.getPosition();
   mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
 });
 
-ipcMain.handle('catnip:get-auto-start', () => readAutoStartEnabled());
+ipcMain.handle('catnip:get-auto-start', () => readWindowPrefs().autoStart);
 ipcMain.handle('catnip:set-auto-start', (_event, enabled) => applyAutoStart(enabled));
 
 ipcMain.handle('catnip:open-external', (_event, url) => {
@@ -235,7 +366,6 @@ ipcMain.handle('catnip:probe-local-cli', () => {
   });
 });
 
-// Cancel an ongoing native Windows mic listen if the user clicks Stop
 ipcMain.handle('catnip:stop-windows-mic', () => {
   if (activeMicProc) {
     try { activeMicProc.kill(); } catch (_) {}
@@ -244,11 +374,6 @@ ipcMain.handle('catnip:stop-windows-mic', () => {
   return true;
 });
 
-/**
- * Native Windows Microphone Recognition (bypasses Electron's broken Google webkitSpeechRecognition!).
- * 1) Tries Windows WinRT SpeechRecognizer (supports Thai th-TH & system default).
- * 2) Falls back to Desktop System.Speech.Recognition (offline SAPI).
- */
 ipcMain.handle('catnip:listen-windows-mic', async () => {
   if (process.platform !== 'win32') {
     return { ok: false, reason: 'not_windows' };
@@ -257,7 +382,6 @@ ipcMain.handle('catnip:listen-windows-mic', async () => {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 
-# Attempt 1: Desktop System.Speech (fast, works offline on Windows with speech recognizer installed)
 try {
   Add-Type -AssemblyName System.Speech
   $installed = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()
@@ -280,9 +404,7 @@ try {
       exit 0
     }
   }
-} catch {
-  # Fall through to NO_ENGINE
-}
+} catch {}
 Write-Output "NO_ENGINE"
 `;
   const res = await runPowerShellEncoded(psScript, 13000);
@@ -296,16 +418,9 @@ Write-Output "NO_ENGINE"
   return { ok: false, reason: 'no_sapi_engine' };
 });
 
-/**
- * Triggers Windows 10/11 built-in Thai & English Voice Typing (Win + H) directly into our focused chat input!
- * Works on every Windows 10/11 PC with zero API keys or extra language packs.
- */
 ipcMain.handle('catnip:trigger-win-voice-typing', async () => {
   if (process.platform !== 'win32') return false;
-  if (mainWindow) {
-    mainWindow.show();
-    mainWindow.focus();
-  }
+  showWindowClean();
   const psScript = `
 Add-Type @"
 using System;
@@ -331,10 +446,6 @@ public class WinVoiceHotkey {
   return res.ok;
 });
 
-/**
- * Direct Microphone Audio Transcription via Gemini API (when user provides an optional Gemini API Key).
- * Runs in Node main process (zero CORS issues) for ultra-accurate Thai + English speech recognition!
- */
 ipcMain.handle('catnip:transcribe-audio-gemini', async (_event, payload) => {
   const apiKey = String(payload?.apiKey || '').trim();
   const mimeType = String(payload?.mimeType || 'audio/webm').split(';')[0];
@@ -398,8 +509,11 @@ ipcMain.handle('catnip:transcribe-audio-gemini', async (_event, payload) => {
   });
 });
 
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
 app.whenReady().then(() => {
-  // Explicitly grant microphone / audio capture permissions inside Electron!
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
     return ['media', 'audioCapture', 'microphone', 'speech'].includes(permission);
   });
@@ -407,11 +521,11 @@ app.whenReady().then(() => {
     callback(['media', 'audioCapture', 'microphone', 'speech'].includes(permission));
   });
 
-  applyAutoStart(readAutoStartEnabled());
+  applyAutoStart(readWindowPrefs().autoStart);
   createWindow();
   createTray();
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin' && isQuitting) app.quit();
 });
