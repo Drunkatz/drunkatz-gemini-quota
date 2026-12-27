@@ -1,4 +1,4 @@
-# Catnip Quota Jar (v1.6.0) 🐱🌿🎄
+# Catnip Quota Jar (v1.6.1) 🐱🌿🎄
 **แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ + Float) & Windows Desktop Installer**
 
 <p align="center">
@@ -6,22 +6,29 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/catnip_poster_v16_th.jpg" alt="Catnip Quota Jar v1.6.0 Thai Poster" width="380" />
-  <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6.0 English Poster" width="380" />
+  <img src="docs/assets/catnip_poster_v16_th.jpg" alt="Catnip Quota Jar v1.6 Thai Poster" width="380" />
+  <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.6.0 — Dual-Window Quota per Pool Edition 🎄✨)
-- 📱 **Android APK (`v1.6.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.6.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1wbMW4obQ5jDEJPdEe7mdd8TtvJIGK2lq/view)
-- 💻 **Windows Desktop Installer (`v1.6.0 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1wMPuAIvdE868KkrvRLYGNJNvF8lrOsGb/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
+## ดาวน์โหลดทันที (v1.6.1 — Simulation Restore & Windows Mic Fix 🎄✨)
+- 📱 **Android APK (`v1.6.1`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.6.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1OCb2cycz2An90e8Usy0po5Z2UbFRy41I/view)
+- 💻 **Windows Desktop Installer (`v1.6.1 .exe`, 81 MB — NSIS พร้อม Shortcut & Uninstaller)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1-0f-gayWArNvj4Lb217HINtA4AglPIKy/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6.0`**:
+- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
-- 🏷️ **หน้า Release Notes**: [v1.6.0 Dual-Window Quota Edition](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.0)
+- 🏷️ **หน้า Release Notes**: [v1.6.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.1)
 
 ---
 
-## มีอะไรใหม่ใน v1.6.0 (Android + Windows)
+## มีอะไรใหม่ใน v1.6.1 (Android + Windows)
+- 🔄 **แก้บั๊กโหมดจำลองโควต้า (`เต็ม 100% / ใกล้หมด`) + เพิ่มปุ่ม `↩️ แสดงสถานะปัจจุบัน` (Android & Windows)**:
+  - เก็บ Backup โควต้าจริงแยกไว้ก่อนจำลอง (ไม่ทับข้อมูลจริง!) พร้อมแถบเตือนและปุ่ม **`↩️ แสดงสถานะปัจจุบัน`** ให้กดกลับมาแสดงโควต้าจริงได้ทันทีทั้งหน้าแรก หน้าตั้งค่า และ System Tray
+- 🎤 **แก้บั๊กไมโครโฟนบน Windows Desktop (`v1.6.1`)**:
+  - เปิดสิทธิ์ `media / audioCapture / microphone` ใน Electron + แทนที่ `webkitSpeechRecognition` ที่พังใน Electron ด้วยระบบรับเสียง **3 ชั้น**:
+    1. **Gemini Audio Mic** (เมื่อใส่ API Key ฟรีในแท็บตั้งค่า): กด `🎤` อัดเสียงพูดภาษาไทยตรงจากตัวแมวลอยได้ทันที
+    2. **Native Windows Speech (`System.Speech`)**: รับเสียงออฟไลน์จากไมค์ Windows โดยตรง
+    3. **Windows 10/11 Built-in Thai Voice Typing (`Win + H`)**: เปิดแถบพิมพ์เสียงภาษาไทยของ Windows ลงในช่องแชตให้อัตโนมัติ (ใช้ได้ทุกเครื่องโดยไม่ต้องใส่ API Key!)
 - 📊 **แสดงโควต้า 2 ชั้นควบคู่กันต่อ 1 Pool (`Dual-Window Quota`)**:
   - **Pool ที่มีรอบสั้น + เพดานยาว** จะแสดงครบ **ทั้ง 2 แถบพร้อมเวลารีเซ็ตแยกอิสระ** ในการ์ดเดียว เช่น:
     - **Gemini App / AGY Google / AGY Claude / NotebookLM**: `⏱️ รอบ 5 ชม.` คู่กับ `📆 เพดานรายสัปดาห์`

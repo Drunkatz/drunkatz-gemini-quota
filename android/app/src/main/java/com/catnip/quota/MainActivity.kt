@@ -185,6 +185,10 @@ class MainActivity : ComponentActivity() {
                                         FloatingCatnipService.start(this@MainActivity)
                                     }
                                 },
+                                onRestoreRealStatus = {
+                                    repository.restoreRealQuotaStatus()
+                                    Toast.makeText(this@MainActivity, "กลับมาแสดงสถานะโควต้าปัจจุบันแล้ว 🐱🌿", Toast.LENGTH_SHORT).show()
+                                },
                                 onOpenCredit = { showCreditDialog = true },
                                 onOpenCategory = { cat ->
                                     selectedQuotaCategory = cat
@@ -227,8 +231,13 @@ class MainActivity : ComponentActivity() {
                                 onOpenUrl = { url ->
                                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                 },
-                                onResetFresh = { repository.resetAllQuotasFresh() },
+                                onSimulateFull = { repository.simulateFullQuotaMode() },
                                 onSimulateLowQuota = { repository.simulateLowQuotaStressMode() },
+                                onRestoreRealStatus = {
+                                    repository.restoreRealQuotaStatus()
+                                    Toast.makeText(this@MainActivity, "กลับมาแสดงสถานะโควต้าปัจจุบันแล้ว 🐱🌿", Toast.LENGTH_SHORT).show()
+                                },
+                                onResetFresh = { repository.resetAllQuotasFresh() },
                                 onOpenCredit = { showCreditDialog = true }
                             )
                         }

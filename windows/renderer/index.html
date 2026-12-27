@@ -243,8 +243,9 @@
     <div class="scroll-body" id="scroll-body"></div>
 
     <div class="quick-chips" id="quick-chips"></div>
+    <div id="mic-status-bar" style="display:none;font-size:10.5px;color:#c4b5fd;padding:4px 12px 0;font-weight:600;"></div>
     <div class="voice-bar">
-      <button class="mic-btn" id="btn-mic" title="กดพูดผ่านไมค์ (ภาษาไทย/อังกฤษ)">🎤</button>
+      <button class="mic-btn" id="btn-mic" title="กดพูดผ่านไมค์ (ภาษาไทย/อังกฤษ • รองรับ Windows Mic + Win+H)">🎤</button>
       <input class="text-input" id="chat-input" placeholder="ถามแมวเมา เช่น ยังไม่ได้ใช้อะไร? / กี่หน้า A4?" />
       <button class="send-btn" id="btn-send">ส่ง</button>
     </div>
@@ -281,9 +282,12 @@
     let state = {
       email: 'primary.account@gmail.com',
       planId: 'AI_PRO',
+      geminiApiKey: '',
       pools: CatnipEngine.buildPools('AI_PRO', Date.now(), true),
+      realPoolsBackup: null,
+      simulationLabel: null,
       messages: [
-        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows (ระบบ Shared Pool แท้)!\nโมเดลใน Pool เดียวกัน (เช่น AGY Neon/Carbon/Helium หรือ Gemini แชต/ภาพ/Veo) จะลดตาม Pool รวมไม่นับซ้ำ กดไมค์บนแมวลอยถามได้เลย!' }
+        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows (ระบบ Shared Pool 2 ชั้น)!\nกดไมค์บนแมวลอยหรือปุ่ม 🎤 ด้านล่างเพื่อคุยถามโควต้าได้เลย!' }
       ],
       ttsEnabled: true,
       autoStartOnBoot: true
@@ -293,6 +297,11 @@
     let isExpanded = !isElectron;
     let isListening = false;
     let recognition = null;
+    let mediaRecorder = null;
+    let mediaChunks = [];
+    let mediaStream = null;
+    let recordStopTimer = null;
+    let micStatusMessage = '';
     let floatingReplyText = null;
     let replyTimer = null;
 
@@ -439,29 +448,203 @@
       speakThai(reply);
     }
 
-    function triggerVoiceRecognition(stayCollapsed) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        const msg = 'ระบบนี้ยังไม่เปิด Web Speech API ลองคลิกแมวแล้วพิมพ์ถามได้นะเหมียว!';
+    function setMicStatus(msg) {
+      micStatusMessage = msg || '';
+      const bar = document.getElementById('mic-status-bar');
+      if (bar) {
+        bar.textContent = micStatusMessage;
+        bar.style.display = micStatusMessage ? 'block' : 'none';
+      }
+    }
+
+    function cleanupMediaRecorder() {
+      if (recordStopTimer) { clearTimeout(recordStopTimer); recordStopTimer = null; }
+      if (mediaStream) {
+        try { mediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        mediaStream = null;
+      }
+      mediaRecorder = null;
+      mediaChunks = [];
+    }
+
+    async function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function startGeminiMicRecording(stayCollapsed) {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        isListening = false;
+        const msg = 'เข้าถึงไมโครโฟนไม่ได้ กรุณาเปิดสิทธิ์ไมค์ใน Windows Settings → Privacy → Microphone';
+        setMicStatus('⚠️ ' + msg);
         if (stayCollapsed && !isExpanded) showBubbleReply(msg);
-        else state.messages.push({ isUser: false, text: msg });
         render();
         return;
       }
-      if (isListening && recognition) {
-        recognition.stop();
+
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+      mediaChunks = [];
+      mediaRecorder = preferredMime
+        ? new MediaRecorder(mediaStream, { mimeType: preferredMime })
+        : new MediaRecorder(mediaStream);
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const chunks = mediaChunks.slice();
+        const mimeType = mediaRecorder?.mimeType || 'audio/webm';
+        cleanupMediaRecorder();
         isListening = false;
+        setMicStatus('🐱 กำลังถอดเสียงภาษาไทยผ่าน Gemini...');
+        render();
+        try {
+          const blob = new Blob(chunks, { type: mimeType });
+          if (blob.size < 400) {
+            setMicStatus('🎤 เสียงสั้นเกินไป ลองกดไมค์แล้วพูดใหม่นะเหมียว');
+            return;
+          }
+          const b64 = await blobToBase64(blob);
+          const res = await window.catnipDesktop.transcribeAudioGemini(state.geminiApiKey, mimeType, b64);
+          if (res && res.ok && res.transcript) {
+            setMicStatus('');
+            ask(res.transcript, stayCollapsed);
+          } else {
+            const errText = 'ถอดเสียงไม่สำเร็จ (' + (res?.reason || 'API error') + ') ลองเช็ก Gemini API Key หรือใช้ Win+H';
+            setMicStatus('⚠️ ' + errText);
+            if (stayCollapsed && !isExpanded) showBubbleReply(errText);
+          }
+        } catch (e) {
+          setMicStatus('⚠️ อ่านไฟล์เสียงไม่สำเร็จ ลองใหม่อีกครั้ง');
+        }
+        render();
+      };
+
+      isListening = true;
+      setMicStatus('🎙️ กำลังอัดเสียงไมค์... พูดได้เลย (กด 🎤 อีกครั้งเพื่อส่ง หรือรอหยุดเองใน 7 วิ)');
+      render();
+      mediaRecorder.start();
+      recordStopTimer = setTimeout(() => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+      }, 7000);
+    }
+
+    async function launchWinVoiceTypingFallback() {
+      if (!isExpanded) await setExpanded(true);
+      activeTab = 'ADVISOR';
+      render();
+      const inp = document.getElementById('chat-input');
+      if (inp) inp.focus();
+      setMicStatus('🎤 เปิดไมค์พิมพ์เสียง Windows (Win+H) ให้แล้ว! พูดภาษาไทยได้เลย แล้วกด Enter ส่งให้แมวเมา (หรือใส่ Gemini API Key ในแท็บตั้งค่าเพื่อคุยตรงจากแมวลอย)');
+      setTimeout(async () => {
+        if (inp) inp.focus();
+        if (isElectron && window.catnipDesktop.triggerWinVoiceTyping) {
+          await window.catnipDesktop.triggerWinVoiceTyping();
+        }
+      }, 180);
+    }
+
+    async function triggerVoiceRecognition(stayCollapsed) {
+      // If currently recording/listening, stop cleanly
+      if (isListening) {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+          return;
+        }
+        if (recognition) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        if (isElectron && window.catnipDesktop.stopWindowsMic) {
+          await window.catnipDesktop.stopWindowsMic();
+        }
+        isListening = false;
+        setMicStatus('');
+        render();
+        return;
+      }
+
+      // Electron on Windows: webkitSpeechRecognition lacks Google's Chrome API key and fails with 'network'!
+      if (isElectron) {
+        // Tier 1: Direct mic recording -> Gemini Audio transcription (best Thai accuracy, works collapsed!)
+        if (state.geminiApiKey && state.geminiApiKey.trim()) {
+          await startGeminiMicRecording(stayCollapsed);
+          return;
+        }
+
+        // Tier 2: Native Windows Speech Recognizer via PowerShell (works offline if Windows speech pack is installed)
+        isListening = true;
+        setMicStatus('🎤 กำลังฟังเสียงจากไมโครโฟน Windows... พูดได้เลย!');
+        render();
+        try {
+          const res = await window.catnipDesktop.listenWindowsMic();
+          isListening = false;
+          if (res && res.ok && res.transcript) {
+            setMicStatus('');
+            ask(res.transcript, stayCollapsed);
+            return;
+          }
+          if (res && res.reason === 'no_speech') {
+            const msg = 'เหมียวไม่ได้ยินเสียงเลย ลองกดไมค์พูดใกล้ๆ หรือกดอีกครั้งเพื่อเปิด Win+H พิมพ์เสียงภาษาไทย!';
+            setMicStatus('🎤 ' + msg);
+            if (stayCollapsed && !isExpanded) showBubbleReply(msg);
+            render();
+            return;
+          }
+        } catch (_) {
+          isListening = false;
+        }
+
+        // Tier 3: Universal Windows 10/11 built-in Thai Voice Typing (Win + H) right into the chat input!
+        await launchWinVoiceTypingFallback();
+        return;
+      }
+
+      // Standard Browser fallback (Chrome / Edge preview)
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        const msg = 'เบราว์เซอร์นี้ไม่รองรับ Web Speech API ลองพิมพ์ถามในช่องแชตได้เลยนะเหมียว!';
+        setMicStatus('⚠️ ' + msg);
+        if (stayCollapsed && !isExpanded) showBubbleReply(msg);
         render();
         return;
       }
       recognition = new SR();
       recognition.lang = 'th-TH';
       recognition.interimResults = false;
-      recognition.onstart = () => { isListening = true; render(); };
-      recognition.onend = () => { isListening = false; render(); };
-      recognition.onerror = () => { isListening = false; render(); };
+      recognition.onstart = () => {
+        isListening = true;
+        setMicStatus('🎤 กำลังฟังเสียง... พูดภาษาไทยหรืออังกฤษได้เลย!');
+        render();
+      };
+      recognition.onend = () => {
+        isListening = false;
+        render();
+      };
+      recognition.onerror = (ev) => {
+        isListening = false;
+        const msg = 'ไมค์เบราว์เซอร์ขัดข้อง (' + (ev?.error || 'unknown') + ') ลองพิมพ์ถามหรือเช็กสิทธิ์ไมค์ครับ';
+        setMicStatus('⚠️ ' + msg);
+        if (stayCollapsed && !isExpanded) showBubbleReply(msg);
+        render();
+      };
       recognition.onresult = (ev) => {
         const transcript = ev.results?.[0]?.[0]?.transcript || '';
+        setMicStatus('');
         if (transcript) ask(transcript, stayCollapsed);
       };
       recognition.start();
@@ -476,6 +659,7 @@
 
     document.getElementById('btn-send').onclick = () => {
       const inp = document.getElementById('chat-input');
+      setMicStatus('');
       ask(inp.value, false);
       inp.value = '';
     };
@@ -515,26 +699,56 @@
       chips.querySelectorAll('button').forEach((b) => { b.onclick = () => ask(b.textContent, false); });
     }
 
+    function clonePools(arr) {
+      return JSON.parse(JSON.stringify(arr || []));
+    }
+
+    function ensureRealPoolsForEdit() {
+      if (Array.isArray(state.realPoolsBackup) && state.realPoolsBackup.length) {
+        state.pools = clonePools(state.realPoolsBackup);
+      }
+      state.realPoolsBackup = null;
+      state.simulationLabel = null;
+    }
+
     function setDemoMode(mode) {
+      if (mode === 'current') {
+        ensureRealPoolsForEdit();
+        saveState();
+        render();
+        return;
+      }
+      // Snapshot real user quotas BEFORE entering simulation mode so we never lose them!
+      if (!Array.isArray(state.realPoolsBackup) || !state.realPoolsBackup.length) {
+        state.realPoolsBackup = clonePools(state.pools);
+      }
+      const preview = clonePools(state.realPoolsBackup);
       if (mode === 'full') {
-        state.pools = CatnipEngine.buildPools(state.planId, Date.now(), false);
+        preview.forEach((p) => {
+          if (!p.locked) {
+            p.usedUnits = 0;
+            if (CatnipEngine.hasSecondary(p)) p.secondaryUsedUnits = 0;
+          }
+        });
+        state.simulationLabel = 'จำลองโถเต็ม 100% (เมาล้นขวด 🌿)';
       } else if (mode === 'low') {
-        state.pools.forEach((p) => {
+        preview.forEach((p) => {
           if (!p.locked) {
             p.usedUnits = Math.round(p.limitUnits * 0.80);
             if (CatnipEngine.hasSecondary(p)) p.secondaryUsedUnits = Math.round(p.secondaryLimitUnits * 0.72);
           }
         });
+        state.simulationLabel = 'จำลองของเริ่มขาด (20% 😿)';
       } else if (mode === 'empty') {
-        state.pools.forEach((p) => {
+        preview.forEach((p) => {
           if (!p.locked) {
             p.usedUnits = Math.round(p.limitUnits * 0.96);
             if (CatnipEngine.hasSecondary(p)) p.secondaryUsedUnits = Math.round(p.secondaryLimitUnits * 0.92);
           }
         });
-      } else {
-        state.pools = CatnipEngine.buildPools(state.planId, Date.now(), true);
+        state.simulationLabel = 'จำลองโถหมด (เอื้อๆๆๆ 4% 😵)';
       }
+      state.pools = preview;
       saveState();
       render();
     }
@@ -542,6 +756,7 @@
     function render() {
       const r = CatnipEngine.analyze(state);
       const col = CatnipCanvas.ratioColor(r.overallRatio);
+      const isSim = Boolean(state.simulationLabel && Array.isArray(state.realPoolsBackup) && state.realPoolsBackup.length);
 
       const cap = document.getElementById('bubble-caption');
       cap.textContent = isListening
@@ -556,7 +771,7 @@
       pill.style.color = col;
 
       document.getElementById('bubble-mic-btn').classList.toggle('listening', isListening);
-      document.getElementById('hdr-title').textContent = `โถเหลือ ${r.overallPct}% • ${r.plan.badgeShort} (${state.email})`;
+      document.getElementById('hdr-title').textContent = `${isSim ? '🧪 [จำลอง] ' : ''}โถเหลือ ${r.overallPct}% • ${r.plan.badgeShort} (${state.email})`;
       document.getElementById('hdr-sub').textContent = `10วิ: ~${r.total10sVideos} คลิป • ภาพ: ~${r.totalImages} • A4: ~${r.estimatedA4Pages.toLocaleString()} • ~${CatnipEngine.formatTokens(r.estimatedTokens)} tok`;
       document.getElementById('btn-tts').textContent = state.ttsEnabled ? '🔊' : '🔇';
       document.getElementById('btn-mic').classList.toggle('listening', isListening);
@@ -567,13 +782,19 @@
       if (activeTab === 'ADVISOR') {
         body.innerHTML = `
           <div class="card ${r.stage === 'KO_EMPTY' ? 'danger' : r.stage === 'WITHDRAWAL' ? 'amber' : ''}">
+            ${isSim ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;margin-bottom:8px;border-radius:10px;background:rgba(255,184,77,.16);border:1px solid rgba(255,184,77,.65)">
+                <div style="font-size:10.5px;color:var(--amber);font-weight:700">🧪 ${state.simulationLabel} (โควต้าจริงถูกเก็บไว้ปลอดภัย)</div>
+                <button class="btn-sm" id="mood-restore-banner" style="background:var(--cyan);color:#042219;border-color:var(--cyan);font-weight:800;white-space:nowrap">↩️ สถานะปัจจุบัน</button>
+              </div>
+            ` : ''}
             <div style="font-weight:800;font-size:14px;color:${col}">${r.moodTitle}</div>
             <div style="font-size:12px;color:#cbd5e1;margin-top:4px;line-height:1.45">${r.moodMsg}</div>
             <div class="btn-row" style="margin-top:8px">
-              <button class="btn-sm mint" id="mood-full">🌿 ล้นขวด 100%</button>
-              <button class="btn-sm" id="mood-chill">😸 เคลิ้ม</button>
-              <button class="btn-sm" id="mood-low">😿 ของเริ่มขาด</button>
-              <button class="btn-sm coral" id="mood-empty">😵 เอื้อๆๆๆ (4%)</button>
+              <button class="btn-sm" id="mood-current" style="${isSim ? 'background:var(--cyan);color:#042219;border-color:var(--cyan);font-weight:800' : 'border-color:var(--cyan);color:var(--cyan)'}">🔄 สถานะปัจจุบัน</button>
+              <button class="btn-sm mint" id="mood-full">🌿 จำลอง 100%</button>
+              <button class="btn-sm" id="mood-low">😿 จำลองขาด</button>
+              <button class="btn-sm coral" id="mood-empty">😵 จำลองเอื้อ (4%)</button>
             </div>
             <label class="toggle-row">
               <div>
@@ -614,8 +835,10 @@
             </div>
           </div>
         `;
+        const restoreBannerBtn = document.getElementById('mood-restore-banner');
+        if (restoreBannerBtn) restoreBannerBtn.onclick = () => setDemoMode('current');
+        document.getElementById('mood-current').onclick = () => setDemoMode('current');
         document.getElementById('mood-full').onclick = () => setDemoMode('full');
-        document.getElementById('mood-chill').onclick = () => setDemoMode('chill');
         document.getElementById('mood-low').onclick = () => setDemoMode('low');
         document.getElementById('mood-empty').onclick = () => setDemoMode('empty');
         document.getElementById('chk-autostart-home').onchange = (e) => setAutoStart(e.target.checked);
@@ -638,6 +861,15 @@
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">👤 บัญชี Google หลัก & แพ็กเกจ</div>
             <input class="text-input" id="inp-email" value="${state.email}" style="width:100%;margin-bottom:8px" />
             <select id="sel-plan">${planOpts}</select>
+          </div>
+          <div class="card">
+            <div style="font-weight:800;font-size:13px;margin-bottom:6px">🎤 ไมโครโฟนภาษาไทยบน Windows (Gemini API Key — ไม่บังคับ)</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">ถ้าใส่ Gemini API Key ฟรีจาก AI Studio จะกด 🎤 อัดเสียงคุยภาษาไทยตรงจากตัวแมวลอยได้ทันที (ถ้าไม่ใส่ โปรแกรมจะใช้ Windows Mic / Win+H Voice Typing ให้อัตโนมัติ)</div>
+            <div style="display:flex;gap:6px">
+              <input class="text-input" id="inp-apikey" type="password" value="${state.geminiApiKey || ''}" placeholder="AIza... (เก็บเฉพาะในเครื่องคุณ)" style="flex:1" />
+              <button class="btn-sm mint" id="btn-save-apikey">บันทึกคีย์</button>
+            </div>
+            <div id="apikey-status" style="font-size:10.5px;color:var(--mint);margin-top:5px"></div>
           </div>
           <div class="card">
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">⚡ ซิงค์ตัวเลข Pool จริง (รองรับทั้งรอบสั้น & รายสัปดาห์)</div>
@@ -665,10 +897,19 @@
         document.getElementById('sel-plan').onchange = (e) => {
           state.planId = e.target.value;
           state.pools = CatnipEngine.buildPools(state.planId, Date.now(), true);
+          state.realPoolsBackup = null;
+          state.simulationLabel = null;
           saveState();
           render();
         };
+        document.getElementById('btn-save-apikey').onclick = () => {
+          state.geminiApiKey = (document.getElementById('inp-apikey').value || '').trim();
+          saveState();
+          const st = document.getElementById('apikey-status');
+          if (st) st.textContent = state.geminiApiKey ? '✓ บันทึก API Key แล้ว! กด 🎤 คุยภาษาไทยตรงจากตัวแมวลอยได้เลย' : 'ล้าง API Key แล้ว (สลับกลับโหมด Windows Mic / Win+H)';
+        };
         document.getElementById('btn-do-sync').onclick = () => {
+          ensureRealPoolsForEdit();
           const res = CatnipEngine.importUsageText(document.getElementById('txt-sync').value, state);
           saveState();
           render();
@@ -764,6 +1005,7 @@
         }).join('');
         body.querySelectorAll('.step-btn').forEach((btn) => {
           btn.onclick = () => {
+            ensureRealPoolsForEdit();
             CatnipEngine.applyAction(state, btn.dataset.id, parseFloat(btn.dataset.delta));
             saveState();
             render();
@@ -775,6 +1017,7 @@
     if (isElectron && window.catnipDesktop.onCommand) {
       window.catnipDesktop.onCommand((cmd) => {
         if (cmd === 'expand_home') { activeTab = 'ADVISOR'; setExpanded(true); }
+        if (cmd === 'demo_current') setDemoMode('current');
         if (cmd === 'demo_full') setDemoMode('full');
         if (cmd === 'demo_empty') setDemoMode('empty');
       });

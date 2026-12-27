@@ -282,8 +282,13 @@ data class QuotaDashboardState(
     val isOverlayRunning: Boolean = false,
     val voiceReadbackEnabled: Boolean = true,
     val autoStartOverlayOnBoot: Boolean = false,
-    val widgetBgStyle: WidgetBgStyle = WidgetBgStyle.BLACK
+    val widgetBgStyle: WidgetBgStyle = WidgetBgStyle.BLACK,
+    val simulationLabelTh: String? = null,
+    val realPoolsBackup: List<QuotaPool>? = null
 ) {
+    val isSimulationActive: Boolean
+        get() = simulationLabelTh != null && realPoolsBackup != null
+
     val activePools: List<QuotaPool>
         get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 }
 

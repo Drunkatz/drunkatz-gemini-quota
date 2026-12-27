@@ -10,6 +10,11 @@ contextBridge.exposeInMainWorld('catnipDesktop', {
   loadState: () => ipcRenderer.invoke('catnip:load-state'),
   saveState: (jsonStr) => ipcRenderer.invoke('catnip:save-state', jsonStr),
   probeLocalCli: () => ipcRenderer.invoke('catnip:probe-local-cli'),
+  listenWindowsMic: () => ipcRenderer.invoke('catnip:listen-windows-mic'),
+  stopWindowsMic: () => ipcRenderer.invoke('catnip:stop-windows-mic'),
+  triggerWinVoiceTyping: () => ipcRenderer.invoke('catnip:trigger-win-voice-typing'),
+  transcribeAudioGemini: (apiKey, mimeType, base64Audio) =>
+    ipcRenderer.invoke('catnip:transcribe-audio-gemini', { apiKey, mimeType, base64Audio }),
   onCommand: (cb) => ipcRenderer.on('catnip:command', (_e, cmd) => cb(cmd)),
   onAutoStartChanged: (cb) => ipcRenderer.on('catnip:autostart-changed', (_e, val) => cb(val))
 });

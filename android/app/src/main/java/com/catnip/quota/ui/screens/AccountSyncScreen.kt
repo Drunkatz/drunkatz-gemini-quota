@@ -46,8 +46,10 @@ fun AccountSyncScreen(
     onImportUsageText: (String) -> String,
     onSaveGeminiApiKey: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
-    onResetFresh: () -> Unit,
+    onSimulateFull: () -> Unit,
     onSimulateLowQuota: () -> Unit,
+    onRestoreRealStatus: () -> Unit,
+    onResetFresh: () -> Unit,
     onOpenCredit: () -> Unit
 ) {
     var syncInput by remember { mutableStateOf("") }
@@ -238,17 +240,27 @@ fun AccountSyncScreen(
             }
         }
 
-        // 6. Demo & Reset Utilities
+        // 6. Non-destructive Simulation & Restore Current Status Utilities
         item {
-            SectionCard(title = "🧪 เครื่องมือทดสอบและรีเซ็ตโถ") {
+            SectionCard(title = "🧪 จำลองอาการแมวเมา & คืนสถานะปัจจุบัน") {
+                Text(
+                    text = if (state.isSimulationActive) {
+                        "⚠️ กำลังดูโหมดจำลอง (${state.simulationLabelTh}) — กดปุ่ม \"แสดงสถานะปัจจุบัน\" เพื่อกลับมาแสดงโควต้าจริงของคุณ!"
+                    } else {
+                        "ทดลองดูท่าทางแมวเมาตอนเต็ม/ใกล้หมดได้โดยไม่ทับโควต้าจริง และกดกลับสถานะปัจจุบันได้ตลอด"
+                    },
+                    color = if (state.isSimulationActive) CatnipColors.WarningAmber else CatnipColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = onResetFresh,
+                        onClick = onSimulateFull,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CatnipColors.CatnipMint, contentColor = Color(0xFF042219))
                     ) {
-                        Text("เติมโถเต็ม 100%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("🌿 จำลองเต็ม 100%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = onSimulateLowQuota,
@@ -256,8 +268,32 @@ fun AccountSyncScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CatnipColors.DangerCoral, contentColor = Color.White)
                     ) {
-                        Text("จำลองโถใกล้หมด", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("😵 จำลองใกล้หมด", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onRestoreRealStatus,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (state.isSimulationActive) CatnipColors.CatnipCyan else CatnipColors.BgCardElevated,
+                        contentColor = if (state.isSimulationActive) Color(0xFF042219) else CatnipColors.CatnipCyan
+                    )
+                ) {
+                    Text(
+                        text = if (state.isSimulationActive) "↩️ แสดงสถานะปัจจุบัน (คืนค่าโควต้าจริง)" else "🔄 แสดงสถานะปัจจุบัน (รีเฟรชโควต้าจริง)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onResetFresh,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("รีเซ็ตโควต้าจริงทั้งหมดเป็น 100% (เริ่มรอบบิลใหม่)", fontSize = 11.sp, color = CatnipColors.TextSecondary)
                 }
             }
         }

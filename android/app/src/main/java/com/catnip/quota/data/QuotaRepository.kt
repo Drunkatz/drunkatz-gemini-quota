@@ -217,7 +217,13 @@ class QuotaRepository(private val appContext: Context) {
                 existingApiKey = current.account.geminiApiKey
             )
             val (newPools, newBuckets) = PlanPresets.buildPoolsAndBucketsForPlan(tier, seedDemoUsage = true)
-            current.copy(account = newProfile, pools = newPools, buckets = newBuckets)
+            current.copy(
+                account = newProfile,
+                pools = newPools,
+                buckets = newBuckets,
+                simulationLabelTh = null,
+                realPoolsBackup = null
+            )
         }
     }
 
@@ -235,8 +241,9 @@ class QuotaRepository(private val appContext: Context) {
         mutateAndSave { current ->
             val bucket = current.buckets.find { it.id == bucketId } ?: return@mutateAndSave current
             if (bucket.isLockedOnCurrentPlan) return@mutateAndSave current
+            val basePools = current.realPoolsBackup ?: current.pools
             val deltaPoolUnits = deltaActions * bucket.costPerAction
-            val updatedPools = current.pools.map { p ->
+            val updatedPools = basePools.map { p ->
                 if (p.poolId == bucket.poolId && !p.isLockedOnCurrentPlan) {
                     val nextPrimary = (p.usedUnits + deltaPoolUnits).coerceIn(0.0, p.limitUnits)
                     val nextSecondary = if (p.hasSecondaryWindow) {
@@ -252,6 +259,8 @@ class QuotaRepository(private val appContext: Context) {
             }
             current.copy(
                 pools = updatedPools,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
                 account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
             )
         }
@@ -261,12 +270,13 @@ class QuotaRepository(private val appContext: Context) {
         mutateAndSave { current ->
             val bucket = current.buckets.find { it.id == bucketId } ?: return@mutateAndSave current
             if (bucket.isLockedOnCurrentPlan) return@mutateAndSave current
+            val basePools = current.realPoolsBackup ?: current.pools
             val targetRemainingUnits = if (bucket.unitTh.contains("%")) {
                 remainingActions // already a pool percentage (0..100)
             } else {
                 remainingActions * bucket.costPerAction
             }
-            val updatedPools = current.pools.map { p ->
+            val updatedPools = basePools.map { p ->
                 if (p.poolId == bucket.poolId && !p.isLockedOnCurrentPlan) {
                     val clampedRem = targetRemainingUnits.coerceIn(0.0, p.limitUnits)
                     p.copy(usedUnits = (p.limitUnits - clampedRem).coerceIn(0.0, p.limitUnits))
@@ -276,6 +286,8 @@ class QuotaRepository(private val appContext: Context) {
             }
             current.copy(
                 pools = updatedPools,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
                 account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
             )
         }
@@ -287,7 +299,8 @@ class QuotaRepository(private val appContext: Context) {
         secondaryRemainingPercent: Double? = null
     ) {
         mutateAndSave { current ->
-            val updatedPools = current.pools.map { p ->
+            val basePools = current.realPoolsBackup ?: current.pools
+            val updatedPools = basePools.map { p ->
                 if (p.poolId == poolId && !p.isLockedOnCurrentPlan) {
                     val remPrimary = p.limitUnits * (primaryRemainingPercent.coerceIn(0.0, 100.0) / 100.0)
                     val nextPrimaryUsed = (p.limitUnits - remPrimary).coerceIn(0.0, p.limitUnits)
@@ -304,6 +317,8 @@ class QuotaRepository(private val appContext: Context) {
             }
             current.copy(
                 pools = updatedPools,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
                 account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
             )
         }
@@ -313,23 +328,27 @@ class QuotaRepository(private val appContext: Context) {
         setPoolWindowsPercent(poolId, remainingPercent, null)
     }
 
-    fun resetAllQuotasFresh() {
+    /** Non-destructive preview: simulate 100% overflowing catnip without wiping real user quotas! */
+    fun simulateFullQuotaMode() {
         mutateAndSave { current ->
-            val (freshPools, freshBuckets) = PlanPresets.buildPoolsAndBucketsForPlan(
-                tier = current.account.planTier,
-                seedDemoUsage = false
-            )
+            val backup = current.realPoolsBackup ?: current.pools
+            val fullPools = backup.map { p ->
+                if (p.isLockedOnCurrentPlan) p
+                else p.copy(usedUnits = 0.0, secondaryUsedUnits = 0.0)
+            }
             current.copy(
-                pools = freshPools,
-                buckets = freshBuckets,
-                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+                pools = fullPools,
+                simulationLabelTh = "จำลองโถเต็ม 100% (เมาล้นขวด 🌿)",
+                realPoolsBackup = backup
             )
         }
     }
 
+    /** Non-destructive preview: simulate depleted withdrawal catnip without wiping real user quotas! */
     fun simulateLowQuotaStressMode() {
         mutateAndSave { current ->
-            val stressedPools = current.pools.map { p ->
+            val backup = current.realPoolsBackup ?: current.pools
+            val stressedPools = backup.map { p ->
                 if (p.isLockedOnCurrentPlan) p
                 else {
                     val ratio = when (p.poolId) {
@@ -345,6 +364,37 @@ class QuotaRepository(private val appContext: Context) {
             }
             current.copy(
                 pools = stressedPools,
+                simulationLabelTh = "จำลองโถใกล้หมด (ของขาด เอื้อๆๆๆ 😵)",
+                realPoolsBackup = backup
+            )
+        }
+    }
+
+    /** Immediately restores the user's real live quota status from backup and refreshes windows/widgets! */
+    fun restoreRealQuotaStatus() {
+        mutateAndSave { current ->
+            val restored = current.realPoolsBackup ?: current.pools
+            current.copy(
+                pools = restored,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+    }
+
+    /** Actually resets real user quotas to fresh 100% (used when a billing cycle truly resets). */
+    fun resetAllQuotasFresh() {
+        mutateAndSave { current ->
+            val (freshPools, freshBuckets) = PlanPresets.buildPoolsAndBucketsForPlan(
+                tier = current.account.planTier,
+                seedDemoUsage = false
+            )
+            current.copy(
+                pools = freshPools,
+                buckets = freshBuckets,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
                 account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
             )
         }
@@ -360,7 +410,7 @@ class QuotaRepository(private val appContext: Context) {
 
         var updatedCount = 0
         mutateAndSave { current ->
-            val pools = current.pools.toMutableList()
+            val pools = (current.realPoolsBackup ?: current.pools).toMutableList()
 
             fun setPoolPct(poolId: String, pctRemaining: Double, secondary: Boolean = false) {
                 val idx = pools.indexOfFirst { it.poolId == poolId }
@@ -408,6 +458,8 @@ class QuotaRepository(private val appContext: Context) {
 
             current.copy(
                 pools = pools,
+                simulationLabelTh = null,
+                realPoolsBackup = null,
                 account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
             )
         }

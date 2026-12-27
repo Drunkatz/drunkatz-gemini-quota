@@ -65,6 +65,7 @@ fun HomeJarScreen(
     onRequestOverlayPermission: () -> Unit,
     onEnableBoth: () -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
+    onRestoreRealStatus: () -> Unit,
     onOpenCredit: () -> Unit,
     onOpenCategory: (ServiceCategory) -> Unit,
     onOpenAdvisor: () -> Unit
@@ -138,6 +139,49 @@ fun HomeJarScreen(
                                     color = CatnipColors.CatnipCyan,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.isSimulationActive) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(CatnipColors.WarningAmber.copy(alpha = 0.16f))
+                                .border(1.dp, CatnipColors.WarningAmber.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "🧪 ${state.simulationLabelTh ?: "กำลังแสดงโหมดจำลอง"}",
+                                    color = CatnipColors.WarningAmber,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = "โควต้าจริงของคุณยังถูกเก็บไว้อย่างปลอดภัย",
+                                    color = CatnipColors.TextSecondary,
+                                    fontSize = 9.5.sp
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(CatnipColors.CatnipCyan)
+                                    .clickable { onRestoreRealStatus() }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "↩️ สถานะปัจจุบัน",
+                                    color = Color(0xFF042219),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
