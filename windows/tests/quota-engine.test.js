@@ -85,4 +85,28 @@ assert(resetAns.includes('2 รอบเวลาควบคู่'));
 const nbAns = engine.answerQuestion('NotebookLM เหลือกี่ตอน?', resetState);
 assert(nbAns.includes('NotebookLM'));
 
-console.log('ALL DUAL-WINDOW SHARED-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+// 11. Real-world Google One Credits & Flow DOM scraper parsing
+const liveState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, true) };
+const rCredits = engine.importUsageText('Google AI Pro • 640 / 1,000 AI credits remaining', liveState, {
+  now: t0,
+  sourceUrl: 'https://one.google.com/ai/credits',
+  sourceLabel: '🟢 Google Live Sync'
+});
+assert(rCredits.count >= 1, 'Must parse real Google One credits slash format');
+const flowP = liveState.pools.find((p) => p.poolId === engine.POOL_IDS.FLOW_CREDITS);
+assert.strictEqual(Math.round(engine.primaryRemaining(flowP)), 640);
+assert.strictEqual(liveState.syncSource, '🟢 Google Live Sync');
+
+// 12. Real reset countdown parser + 429 rate-limit exhaustion detection
+const resetMs = engine.parseResetDurationMs('Resets in 2h 15m');
+assert.strictEqual(resetMs, (2 * 60 + 15) * 60 * 1000);
+const rExhaust = engine.importUsageText("You've reached your limit. Resets in 2h 15m", liveState, {
+  now: t0,
+  sourceUrl: 'https://gemini.google.com/app'
+});
+assert(rExhaust.count >= 1);
+const gemP = liveState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP);
+assert.strictEqual(Math.round(engine.primaryRatio(gemP) * 100), 0);
+assert.strictEqual(gemP.resetAt, t0 + resetMs);
+
+console.log('ALL DUAL-WINDOW & REALTIME LIVE-SYNC WINDOWS ENGINE TESTS PASSED! 🌿🐱');

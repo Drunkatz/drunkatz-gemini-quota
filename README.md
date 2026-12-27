@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.6.2) 🐱🌿🎄
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 พื้นหลัง ใส/ขาว/ดำ + Float) & Windows Desktop Installer (ย่อเก็บ System Tray ไม่รก Taskbar)**
+# Catnip Quota Jar (v1.7.0) 🐱🌿⚡
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync + Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 + Float) & Windows Desktop Installer (ย่อเก็บ System Tray ไม่รก Taskbar)**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,16 +10,27 @@
   <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.6.2 — Windows Tray-Only & Full Android Parity 🎄✨)
-- 💻 **Windows Desktop Installer (`v1.6.2 .exe`, 81 MB — ย่อใส่ System Tray ไม่กินพื้นที่ Taskbar + ครบทุกฟีเจอร์เท่า Android)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1Qe0C_gqtxlnQG5XLHFfGWdQX19cyO2hc/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
-- 📱 **Android APK (`v1.6.1`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.6.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1OCb2cycz2An90e8Usy0po5Z2UbFRy41I/view)
+## ดาวน์โหลดทันที (v1.7.0 — Realtime Live Quota Sync Android + Windows ⚡✨)
+- 📱 **Android APK (`v1.7.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.7.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/10j816Xfavg4EIHF_lsKgSNiBwCMN5CwJ/view)
+- 💻 **Windows Desktop Installer (`v1.7.0 .exe`, 81 MB — Live Google Session + Local Telemetry + System Tray)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1TuVY9687UT1bkdx5bS809kKHAIYmoupI/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
 - 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
-- 🏷️ **หน้า Release Notes**: [v1.6.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.6.2)
+- 🏷️ **หน้า Release Notes**: [v1.7.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.7.0)
 
 ---
+
+## มีอะไรใหม่ใน v1.7.0 (แก้ปัญหา Quota ไม่ Realtime ทั้ง Android APK & Windows Desktop!)
+- 🌐 **เชื่อมต่อบัญชี Google จริงแบบ Live Sync (`Google Session` ในตัว ทั้ง Android & Windows)**:
+  - ล็อกอินบัญชี Google ของคุณครั้งเดียวในหน้าต่าง **Live Google Sync** (เก็บคุกกี้ถาวรในเครื่อง) แล้วแอปจะสแกนเครดิตจริง (`720 / 1,000 AI credits`), `%` โควต้า, ข้อความติดลิมิต (`429` / `You've reached your limit`) และเวลารีเซ็ตจริง (`Resets in 3h 24m`) จาก Google One Credits, Flow, Antigravity, Gemini, NotebookLM และ AI Studio มาอัปเดตทั้งแอป Float และ Widget ทันที
+  - บน **Windows Desktop** มีระบบ **Silent Background Auto-Sync ทุก ~90 วินาที** + **Local Telemetry Watcher** (สแกน `idea.log` ของ Android Studio, `agy` CLI, แคช `~/.gemini/` และไฟล์ `live-telemetry.json` แบบเรียลไทม์)
+- 🔑 **Live Gemini / AI Studio API Probe (ทั้ง Android & Windows)**:
+  - เมื่อใส่ Gemini API Key ระบบจะยิงเช็กสถานะสดแบบไม่เสียโทเค็น (`GET /v1beta/models?pageSize=1`) รายงาน latency และตรวจจับ `429 RESOURCE_EXHAUSTED` ทันที
+- 🐛 **แก้บั๊ก Android Home Screen Widget เด้งกลับไปเลขเดโม (`Cold-Start Race Bug`)**:
+  - เพิ่ม Synchronous Mirror ใน `QuotaRepository` ให้ Widget อ่านค่าโควต้าจริงล่าสุดได้ทันทีตั้งแต่เฟรมแรกแม้ Android เพิ่งรีสตาร์ทโปรเซส พร้อมอัปเดต Widget อัตโนมัติทุกครั้งที่ปลดล็อกหน้าจอ (`ACTION_SCREEN_ON`) และทุกนาทีที่เปลี่ยน
+- ⏱️ **15-Second Live Countdown Ticker + ป้ายสถานะสด (`🟢 LIVE • อัปเดต X วิที่แล้ว`)**:
+  - ตัวนับเวลารีเซ็ต, Auto-Reset 2 รอบเวลา, System Tray Tooltip (Windows) และ Foreground Notification (Android) ขยับอัปเดตสดตลอดเวลาไม่ค้างอีกต่อไป + รองรับ **Android Share Sheet (`ACTION_SEND`)** แชร์ข้อความโควต้าเข้าแอปเพื่อซิงค์ใน 1 แตะ
 
 ## มีอะไรใหม่ใน v1.6.2 (Windows Desktop Parity + System Tray Mode)
 - 📌 **อยู่เฉพาะ System Tray ไม่กินพื้นที่ Taskbar (ค่าเริ่มต้นเปิดให้เลย!)**:

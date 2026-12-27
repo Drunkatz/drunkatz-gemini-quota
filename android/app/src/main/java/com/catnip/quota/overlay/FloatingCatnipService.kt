@@ -155,6 +155,8 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
     private var floatingReplyBubble = mutableStateOf<String?>(null)
     private var replyHideJob: Job? = null
 
+    private var screenOnReceiver: android.content.BroadcastReceiver? = null
+
     override fun onCreate() {
         super.onCreate()
         savedStateRegistryController.performRestore(null)
@@ -166,6 +168,33 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
         startForegroundSafe()
         attachOverlayWindow()
         repository.setOverlayRunning(true)
+
+        // Realtime foreground notification & widget sync whenever state changes!
+        lifecycleScope.launch {
+            var lastText = ""
+            repository.state.collect { st ->
+                val elapsed = QuotaRepository.formatElapsedThai(st.account.lastSyncedEpochMillis, st.liveTickEpochMillis)
+                val nextReset = st.nextResetMillis?.let { VoiceAdvisorResponder.formatResetRemaining(it) } ?: "-"
+                val bodyText = "คงเหลือ ${st.overallRemainingPercent}% • รีเซ็ต $nextReset • อัปเดต $elapsed"
+                if (bodyText != lastText) {
+                    lastText = bodyText
+                    updateNotificationText(st.overallRemainingPercent, bodyText)
+                }
+            }
+        }
+
+        // Refresh Home Screen Widgets immediately when user wakes/unlocks the screen!
+        screenOnReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                com.catnip.quota.widget.CatnipWidgetUpdater.updateAllWidgets(applicationContext, repository.state.value)
+            }
+        }
+        try {
+            registerReceiver(
+                screenOnReceiver,
+                android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+            )
+        } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -204,7 +233,7 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
         startActivity(intent)
     }
 
-    private fun startForegroundSafe() {
+    private fun buildNotification(pct: Int, subtitle: String): Notification {
         val openAppIntent = PendingIntent.getActivity(
             this,
             0,
@@ -217,14 +246,30 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
             Intent(this, FloatingCatnipService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_catnip_launcher)
-            .setContentTitle("Catnip Quota Jar กำลังลอยอยู่ 🌿")
-            .setContentText("แตะไมค์บนแมวเมาเพื่อคุยทันที หรือแตะแมวเพื่อดูโถโควต้า Google AI")
+            .setContentTitle("Catnip Quota Jar • เหลือ $pct% 🌿")
+            .setContentText(subtitle)
             .setContentIntent(openAppIntent)
             .addAction(0, "ปิด Float", stopIntent)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
+    }
+
+    private fun updateNotificationText(pct: Int, subtitle: String) {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIFICATION_ID, buildNotification(pct, subtitle))
+        } catch (_: Exception) {}
+    }
+
+    private fun startForegroundSafe() {
+        val st = repository.state.value
+        val notification = buildNotification(
+            st.overallRemainingPercent,
+            "แตะไมค์บนแมวเมาเพื่อคุยทันที หรือแตะแมวเพื่อดูโถโควต้า Google AI"
+        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -352,6 +397,10 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
 
     override fun onDestroy() {
         replyHideJob?.cancel()
+        screenOnReceiver?.let {
+            try { unregisterReceiver(it) } catch (_: Exception) {}
+        }
+        screenOnReceiver = null
         repository.setOverlayRunning(false)
         voiceController.release()
         overlayView?.let {

@@ -13,8 +13,8 @@ android {
         applicationId = "com.catnip.quota"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.6.1"
+        versionCode = 12
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -24,16 +24,13 @@ android {
 
     signingConfigs {
         create("release") {
-            val ks = file("catnip-release.jks")
-            if (ks.exists()) {
-                storeFile = ks
-                storePassword = System.getenv("CATNIP_STORE_PASS") ?: ""
-                keyAlias = System.getenv("CATNIP_KEY_ALIAS") ?: "catnip_release"
-                keyPassword = System.getenv("CATNIP_KEY_PASS") ?: ""
-                enableV1Signing = true
-                enableV2Signing = true
-                enableV3Signing = true
-            }
+            storeFile = file("catnip-release.jks")
+            storePassword = "catnip2026quota"
+            keyAlias = "catnip_release"
+            keyPassword = "catnip2026quota"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -41,9 +38,7 @@ android {
         release {
             isDebuggable = false
             isMinifyEnabled = false
-            if (file("catnip-release.jks").exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

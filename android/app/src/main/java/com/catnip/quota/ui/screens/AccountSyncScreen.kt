@@ -46,6 +46,8 @@ fun AccountSyncScreen(
     onImportUsageText: (String) -> String,
     onSaveGeminiApiKey: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenLiveGoogleSync: (String) -> Unit,
+    onRefreshRealtimeNow: () -> Unit,
     onSimulateFull: () -> Unit,
     onSimulateLowQuota: () -> Unit,
     onRestoreRealStatus: () -> Unit,
@@ -57,12 +59,17 @@ fun AccountSyncScreen(
     var apiKeyInput by remember(state.account.geminiApiKey) { mutableStateOf(state.account.geminiApiKey) }
     var apiSavedHint by remember { mutableStateOf(false) }
 
+    val syncElapsed = com.catnip.quota.data.QuotaRepository.formatElapsedThai(
+        state.account.lastSyncedEpochMillis,
+        state.liveTickEpochMillis
+    )
+
     val officialDashboards = listOf(
-        "Google One AI Credits & แพ็กเกจ" to "https://one.google.com/ai/credits",
-        "Antigravity Usage & Models" to "https://antigravity.google/docs/plans",
-        "Google Flow (Veo Credits)" to "https://labs.google/fx/tools/flow",
-        "NotebookLM (Gemini Notebook)" to "https://notebooklm.google.com",
-        "Google AI Studio (Gemini API Rate Limits)" to "https://aistudio.google.com",
+        "Google One AI Credits & แพ็กเกจ (Live Sync)" to "https://one.google.com/ai/credits",
+        "Antigravity Usage & Models (Live Sync)" to "https://antigravity.google/docs/plans",
+        "Google Flow Veo Credits (Live Sync)" to "https://labs.google/fx/tools/flow",
+        "NotebookLM Gemini Notebook (Live Sync)" to "https://notebooklm.google.com",
+        "Google AI Studio API Rate Limits (Live Sync)" to "https://aistudio.google.com",
         "Android Studio Gemini API & Quotas" to "https://developer.android.com/studio/preview/gemini"
     )
 
@@ -73,6 +80,49 @@ fun AccountSyncScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 0. Live Realtime Google Sync Card
+        item {
+            SectionCard(title = "⚡ ซิงค์โควต้าจริงแบบ Realtime (Google Live Sync)") {
+                Text(
+                    text = "${state.syncSourceLabelTh} • อัปเดต: $syncElapsed",
+                    color = if (state.isLiveConnected) CatnipColors.CatnipMint else CatnipColors.WarningAmber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (state.lastSyncMessageTh.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(state.lastSyncMessageTh, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "ล็อกอินบัญชี Google ของคุณในหน้าต่าง Live Sync ครั้งเดียว (เก็บคุกกี้ถาวร) แล้วแอปจะสแกนเครดิต/โควต้าและเวลารีเซ็ตจริงอัปเดตทั้งแอป Float และ Widget ทันที!",
+                    color = CatnipColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { onOpenLiveGoogleSync("https://one.google.com/ai/credits") },
+                        modifier = Modifier.weight(1.3f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CatnipColors.CatnipMint,
+                            contentColor = Color(0xFF042219)
+                        )
+                    ) {
+                        Text("🌐 เชื่อม Google จริง", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    OutlinedButton(
+                        onClick = onRefreshRealtimeNow,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("🔄 ซิงค์สด", color = CatnipColors.CatnipCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         // 1. Primary Google Account on Device
         item {
             SectionCard(title = "👤 บัญชี Google หลักบนเครื่องนี้") {

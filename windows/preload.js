@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld('catnipDesktop', {
   triggerWinVoiceTyping: () => ipcRenderer.invoke('catnip:trigger-win-voice-typing'),
   transcribeAudioGemini: (apiKey, mimeType, base64Audio) =>
     ipcRenderer.invoke('catnip:transcribe-audio-gemini', { apiKey, mimeType, base64Audio }),
+  updateTrayStatus: (info) => ipcRenderer.invoke('catnip:update-tray-status', info),
+  openGoogleSyncWindow: (url) => ipcRenderer.invoke('catnip:open-google-sync', url),
+  syncLiveNow: (opts) => ipcRenderer.invoke('catnip:sync-live-now', opts),
+  getGoogleSessionStatus: () => ipcRenderer.invoke('catnip:google-session-status'),
+  onLiveSyncData: (cb) => ipcRenderer.on('catnip:live-sync-data', (_e, payload) => cb(payload)),
   onCommand: (cb) => ipcRenderer.on('catnip:command', (_e, cmd) => cb(cmd)),
   onAutoStartChanged: (cb) => ipcRenderer.on('catnip:autostart-changed', (_e, val) => cb(val)),
   onSkipTaskbarChanged: (cb) => ipcRenderer.on('catnip:skiptaskbar-changed', (_e, val) => cb(val))

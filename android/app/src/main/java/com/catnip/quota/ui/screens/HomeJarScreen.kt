@@ -66,12 +66,18 @@ fun HomeJarScreen(
     onEnableBoth: () -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onRestoreRealStatus: () -> Unit,
+    onOpenLiveGoogleSync: () -> Unit,
+    onRefreshRealtimeNow: () -> Unit,
     onOpenCredit: () -> Unit,
     onOpenCategory: (ServiceCategory) -> Unit,
     onOpenAdvisor: () -> Unit
 ) {
     val report = remember(state) { ContentAdvisorEngine.analyze(state) }
-    val nextReset = state.nextResetMillis?.let { VoiceAdvisorResponder.formatResetRemaining(it) } ?: "-"
+    val nextReset = state.nextResetMillis?.let { VoiceAdvisorResponder.formatResetRemaining(it, state.liveTickEpochMillis) } ?: "-"
+    val syncElapsed = com.catnip.quota.data.QuotaRepository.formatElapsedThai(
+        state.account.lastSyncedEpochMillis,
+        state.liveTickEpochMillis
+    )
     val activeModeLabel = when {
         hasPinnedWidget && state.isOverlayRunning -> "เปิดทั้งคู่ (Widget + Float)"
         hasPinnedWidget -> "โหมด Widget หน้าโฮม"
@@ -86,6 +92,77 @@ fun HomeJarScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Realtime Live Sync Status Bar
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(CatnipColors.BgCard)
+                    .border(
+                        1.2.dp,
+                        if (state.isLiveConnected) CatnipColors.CatnipMint.copy(alpha = 0.65f)
+                        else CatnipColors.WarningAmber.copy(alpha = 0.65f),
+                        RoundedCornerShape(20.dp)
+                    )
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = state.syncSourceLabelTh,
+                            color = if (state.isLiveConnected) CatnipColors.CatnipMint else CatnipColors.WarningAmber,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "อัปเดตล่าสุด: $syncElapsed • รีเซ็ตถัดไป $nextReset",
+                            color = CatnipColors.TextSecondary,
+                            fontSize = 10.5.sp
+                        )
+                        if (state.lastSyncMessageTh.isNotBlank()) {
+                            Text(
+                                text = state.lastSyncMessageTh,
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CatnipColors.BgCardElevated)
+                            .border(1.dp, CatnipColors.CatnipCyan, RoundedCornerShape(10.dp))
+                            .clickable { onRefreshRealtimeNow() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("🔄 ซิงค์สด", color = CatnipColors.CatnipCyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onOpenLiveGoogleSync,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CatnipColors.CatnipMint,
+                        contentColor = Color(0xFF042219)
+                    )
+                ) {
+                    Text(
+                        text = if (state.isLiveConnected) "🌐 เปิดหน้า Google Live Sync (เชื่อมแล้ว)" else "🌐 เชื่อมต่อบัญชี Google จริง (Live Sync)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+
         // Hero Card: Animated Catnip Cat holding Quota Jar
         item {
             Box(

@@ -284,10 +284,17 @@ data class QuotaDashboardState(
     val autoStartOverlayOnBoot: Boolean = false,
     val widgetBgStyle: WidgetBgStyle = WidgetBgStyle.BLACK,
     val simulationLabelTh: String? = null,
-    val realPoolsBackup: List<QuotaPool>? = null
+    val realPoolsBackup: List<QuotaPool>? = null,
+    val syncSourceLabelTh: String = "🟡 โหมดประมาณการ (ยังไม่เชื่อม Google จริง)",
+    val lastSyncMessageTh: String = "",
+    val hasSyncedRealData: Boolean = false,
+    val liveTickEpochMillis: Long = System.currentTimeMillis()
 ) {
     val isSimulationActive: Boolean
         get() = simulationLabelTh != null && realPoolsBackup != null
+
+    val isLiveConnected: Boolean
+        get() = hasSyncedRealData && syncSourceLabelTh.contains("🟢")
 
     val activePools: List<QuotaPool>
         get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 }

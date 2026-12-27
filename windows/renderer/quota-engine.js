@@ -684,51 +684,150 @@
     return `${r.moodTitle}\n• คลิป 10 วิ (ไม่นับซ้ำ Pool): ~${r.total10sVideos} คลิป\n• เจนภาพ: ~${r.totalImages} ภาพ (Whisk แยก ${r.whiskImg})\n• สรุปเอกสาร: ~${r.estimatedA4Pages.toLocaleString()} หน้า A4 (~${formatTokens(r.estimatedTokens)} tokens)\n• Pool AGY Google: ${r.agyGooglePct}% • Gemini Pool: ${r.geminiPct}% • Android Studio API: ${r.androidStudioCalls} คำสั่ง\n• Pool แยกที่ยังไม่เคยแตะ: ${r.unusedQuotas.length} Pool!`;
   }
 
-  function importUsageText(raw, state) {
+  function formatElapsedThai(epochMs, now = Date.now()) {
+    if (!epochMs || epochMs <= 0) return 'ยังไม่เคยซิงค์';
+    const diffSec = Math.max(0, Math.floor((now - epochMs) / 1000));
+    if (diffSec < 10) return 'เมื่อสักครู่';
+    if (diffSec < 60) return `${diffSec} วิที่แล้ว`;
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins} นาทีที่แล้ว`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} ชม.ที่แล้ว`;
+    return `${Math.floor(hrs / 24)} วันที่แล้ว`;
+  }
+
+  function parseResetDurationMs(text) {
+    if (!text) return null;
+    const s = String(text);
+    const m = s.match(/(?:resets?\s+in|รีเซ็ต(?:ใน)?)\s*(?:(\d+)\s*(?:d|day|days|วัน))?\s*(?:(\d+)\s*(?:h|hr|hrs|hour|hours|ชม\.?))?\s*(?:(\d+)\s*(?:m|min|mins|minute|minutes|นาที))?/i);
+    if (!m) return null;
+    const d = parseInt(m[1] || '0', 10);
+    const h = parseInt(m[2] || '0', 10);
+    const min = parseInt(m[3] || '0', 10);
+    const totalMs = ((d * 24 + h) * 60 + min) * 60 * 1000;
+    return totalMs > 0 ? totalMs : null;
+  }
+
+  function importUsageText(raw, state, opts = {}) {
     const text = String(raw || '').trim();
-    if (!text) return { count: 0, msg: 'ยังไม่มีข้อความสำหรับนำเข้า' };
+    if (!text) return { count: 0, updates: [], msg: 'ยังไม่มีข้อความสำหรับนำเข้า' };
+    const now = opts.now || Date.now();
+    const sourceUrl = String(opts.sourceUrl || '').toLowerCase();
     let count = 0;
-    const setPct = (poolId, pct, secondary = false) => {
+    const updates = [];
+
+    const setPct = (poolId, pct, secondary = false, label = '') => {
       const p = state.pools.find((x) => x.poolId === poolId);
       if (!p || p.locked) return;
+      const clamped = Math.min(100, Math.max(0, pct));
       if (secondary && hasSecondary(p)) {
-        const rem = p.secondaryLimitUnits * (Math.min(100, Math.max(0, pct)) / 100);
+        const rem = p.secondaryLimitUnits * (clamped / 100);
         p.secondaryUsedUnits = Math.max(0, p.secondaryLimitUnits - rem);
         count++;
+        updates.push(`${label || poolId} (รอง) ${Math.round(clamped)}%`);
       } else if (!secondary) {
-        const rem = p.limitUnits * (Math.min(100, Math.max(0, pct)) / 100);
+        const rem = p.limitUnits * (clamped / 100);
         p.usedUnits = Math.max(0, p.limitUnits - rem);
         count++;
+        updates.push(`${label || poolId} ${Math.round(clamped)}%`);
       }
     };
-    const setAbs = (poolId, val) => {
+
+    const setAbs = (poolId, val, label = '', maxOverride = null) => {
       const p = state.pools.find((x) => x.poolId === poolId);
       if (p && !p.locked) {
+        if (typeof maxOverride === 'number' && maxOverride > 0 && maxOverride >= val) {
+          p.limitUnits = maxOverride;
+        }
         const rem = Math.min(p.limitUnits, Math.max(0, val));
         p.usedUnits = Math.max(0, p.limitUnits - rem);
         count++;
+        updates.push(`${label || poolId} ${Math.round(rem)}/${Math.round(p.limitUnits)}`);
       }
     };
+
+    const setReset = (poolId, msFromNow, secondary = false) => {
+      const p = state.pools.find((x) => x.poolId === poolId);
+      if (!p || p.locked || !msFromNow) return;
+      if (secondary && hasSecondary(p)) p.secondaryResetAt = now + msFromNow;
+      else p.resetAt = now + msFromNow;
+    };
+
+    // 1. Real Google One / Flow AI Credits patterns (e.g. "720 / 1,000 AI credits", "720 credits remaining", "เหลือ 720 เครดิต")
+    const creditSlash = text.match(/([\d,]+)\s*(?:\/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i);
+    if (creditSlash) {
+      const rem = parseFloat(creditSlash[1].replace(/,/g, ''));
+      const cap = parseFloat(creditSlash[2].replace(/,/g, ''));
+      if (!Number.isNaN(rem) && !Number.isNaN(cap) && cap >= 50) {
+        setAbs(POOL_IDS.FLOW_CREDITS, rem, 'Flow Credits', cap);
+      }
+    } else if (sourceUrl.includes('one.google.com') || sourceUrl.includes('labs.google') || /ai\s*credits?|เครดิต/i.test(text)) {
+      const creditSingle =
+        text.match(/(?:remaining|left|available|balance|เหลือ|คงเหลือ)\D{0,16}([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i) ||
+        text.match(/([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|left|available|คงเหลือ)?/i);
+      if (creditSingle && creditSingle[1]) {
+        const rem = parseFloat(creditSingle[1].replace(/,/g, ''));
+        if (!Number.isNaN(rem) && rem <= 100000) {
+          setAbs(POOL_IDS.FLOW_CREDITS, rem, 'Flow Credits');
+        }
+      }
+    }
+
+    // 2. Standard & Real-world Dashboard / CLI `/usage` patterns
     const rules = [
-      [/(?:agy|antigravity)\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, true)],
-      [/(?:claude|opus|sonnet)\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, true)],
-      [/gemini(?:\s*app)?\s*(?:week|weekly|สัปดาห์)\D{0,10}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, true)],
-      [/(?:agy|antigravity|neon|carbon|helium)\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v)],
-      [/(?:claude|opus|sonnet)\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v)],
-      [/gemini(?:\s*app)?\D{0,18}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v)],
-      [/notebook\D{0,20}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.NOTEBOOK_LM, v)],
-      [/flow\D{0,20}(\d+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.FLOW_CREDITS, v)],
-      [/android\s*studio\D{0,20}(\d+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.ANDROID_STUDIO, v)],
-      [/ai\s*studio\D{0,20}(\d+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.AI_STUDIO, v)],
-      [/whisk\D{0,15}(\d+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.WHISK, v)]
+      [/(?:agy|antigravity|google\s*models?)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, true, 'AGY Google')],
+      [/(?:claude|opus|sonnet)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, true, 'AGY Claude')],
+      [/gemini(?:\s*app)?\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, true, 'Gemini App')],
+      [/(?:agy|antigravity|neon|carbon|helium)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, false, 'AGY Google')],
+      [/(?:claude|opus|sonnet)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, false, 'AGY Claude')],
+      [/gemini(?:\s*app)?\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, false, 'Gemini App')],
+      [/notebook(?:\s*lm)?\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.NOTEBOOK_LM, v, false, 'NotebookLM')],
+      [/flow\D{0,20}([\d,]+(?:\.\d+)?)/i, (v) => { if (!updates.some((u) => u.startsWith('Flow'))) setAbs(POOL_IDS.FLOW_CREDITS, v, 'Flow Credits'); }],
+      [/android\s*studio\D{0,20}([\d,]+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.ANDROID_STUDIO, v, 'Android Studio')],
+      [/ai\s*studio\D{0,20}([\d,]+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.AI_STUDIO, v, 'AI Studio')],
+      [/whisk\D{0,15}([\d,]+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.WHISK, v, 'Whisk')]
     ];
     for (const [re, fn] of rules) {
       const m = text.match(re);
-      if (m && m[1]) fn(parseFloat(m[1]));
+      if (m && m[1]) fn(parseFloat(String(m[1]).replace(/,/g, '')));
     }
+
+    // 3. Context-aware page-specific fallback when scraping live Google pages directly
+    if (sourceUrl.includes('antigravity') && !updates.some((u) => u.startsWith('AGY'))) {
+      const m5h = text.match(/(?:5-?h|5\s*hour|session|รอบ\s*5)\D{0,20}(\d+(?:\.\d+)?)\s*%/i);
+      if (m5h) setPct(POOL_IDS.AGY_GEMINI, parseFloat(m5h[1]), false, 'AGY Google');
+      const mWk = text.match(/(?:weekly|7-?day|สัปดาห์)\D{0,20}(\d+(?:\.\d+)?)\s*%/i);
+      if (mWk) setPct(POOL_IDS.AGY_GEMINI, parseFloat(mWk[1]), true, 'AGY Google');
+    }
+
+    // 4. Detect live rate-limit exhaustion messages on official pages
+    const exhausted = /(?:reached\s+your\s+limit|quota\s+exceeded|rate\s+limit\s+exceeded|resource_exhausted|429\s+too\s+many|ถึงขีดจำกัดแล้ว|โควต้าหมด)/i.test(text);
+    if (exhausted) {
+      if (sourceUrl.includes('gemini.google.com')) setPct(POOL_IDS.GEMINI_APP, 0, false, 'Gemini App (ถึงลิมิต)');
+      else if (sourceUrl.includes('antigravity')) setPct(POOL_IDS.AGY_GEMINI, 0, false, 'AGY Google (ถึงลิมิต)');
+      else if (sourceUrl.includes('notebooklm')) setPct(POOL_IDS.NOTEBOOK_LM, 0, false, 'NotebookLM (ถึงลิมิต)');
+      else if (sourceUrl.includes('aistudio')) setPct(POOL_IDS.AI_STUDIO, 0, false, 'AI Studio (429)');
+    }
+
+    // 5. Real reset timer extraction (e.g. "Resets in 3h 24m")
+    const resetMs = parseResetDurationMs(text);
+    if (resetMs) {
+      if (sourceUrl.includes('antigravity') || /agy|antigravity/i.test(text)) setReset(POOL_IDS.AGY_GEMINI, resetMs, resetMs > DUR_DAY);
+      if (sourceUrl.includes('gemini.google.com') || /gemini/i.test(text)) setReset(POOL_IDS.GEMINI_APP, resetMs, resetMs > DUR_DAY);
+      if (sourceUrl.includes('notebooklm')) setReset(POOL_IDS.NOTEBOOK_LM, resetMs, resetMs > DUR_DAY);
+    }
+
+    if (count > 0) {
+      state.lastSyncedAt = now;
+      if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+    }
+
     return {
       count,
-      msg: count > 0 ? `ซิงค์ Pool สำเร็จ ${count} รายการ! ทุกโมเดลใน Pool เดียวกันอัปเดตพร้อมกันทันที 🌿` : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, AGY weekly 80%, Claude 40%, Flow 720'
+      updates,
+      msg: count > 0
+        ? `ซิงค์ Pool สำเร็จ ${count} รายการ (${updates.slice(0, 4).join(', ')})! 🌿`
+        : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, AGY weekly 80%, Claude 40%, Flow 720'
     };
   }
 
@@ -736,6 +835,7 @@
     PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction,
     hasSecondary, primaryRemaining, primaryRatio, secondaryRemaining, secondaryRatio, isSecondaryBottleneck,
     applyAutoWindowResets, setPoolWindowsPercent, resetAllPoolsToFull,
-    poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, analyze, answerQuestion, importUsageText
+    poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, formatElapsedThai, parseResetDurationMs,
+    analyze, answerQuestion, importUsageText
   };
 });

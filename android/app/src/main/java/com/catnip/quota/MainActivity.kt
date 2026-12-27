@@ -189,6 +189,15 @@ class MainActivity : ComponentActivity() {
                                     repository.restoreRealQuotaStatus()
                                     Toast.makeText(this@MainActivity, "กลับมาแสดงสถานะโควต้าปัจจุบันแล้ว 🐱🌿", Toast.LENGTH_SHORT).show()
                                 },
+                                onOpenLiveGoogleSync = {
+                                    startActivity(com.catnip.quota.sync.LiveGoogleSyncActivity.createIntent(this@MainActivity))
+                                },
+                                onRefreshRealtimeNow = {
+                                    lifecycleScope.launch {
+                                        val msg = repository.refreshRealtimeNow()
+                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
                                 onOpenCredit = { showCreditDialog = true },
                                 onOpenCategory = { cat ->
                                     selectedQuotaCategory = cat
@@ -227,9 +236,26 @@ class MainActivity : ComponentActivity() {
                                 onPickDeviceGoogleAccount = { launchGoogleAccountPicker() },
                                 onSelectPlanTier = { tier -> repository.selectPlanTier(tier) },
                                 onImportUsageText = { text -> repository.importUsageText(text) },
-                                onSaveGeminiApiKey = { key -> repository.updateGeminiApiKey(key) },
+                                onSaveGeminiApiKey = { key ->
+                                    repository.updateGeminiApiKey(key)
+                                    if (key.isNotBlank()) {
+                                        lifecycleScope.launch {
+                                            val msg = repository.refreshRealtimeNow()
+                                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
                                 onOpenUrl = { url ->
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    startActivity(com.catnip.quota.sync.LiveGoogleSyncActivity.createIntent(this@MainActivity, url))
+                                },
+                                onOpenLiveGoogleSync = { url ->
+                                    startActivity(com.catnip.quota.sync.LiveGoogleSyncActivity.createIntent(this@MainActivity, url))
+                                },
+                                onRefreshRealtimeNow = {
+                                    lifecycleScope.launch {
+                                        val msg = repository.refreshRealtimeNow()
+                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                    }
                                 },
                                 onSimulateFull = { repository.simulateFullQuotaMode() },
                                 onSimulateLowQuota = { repository.simulateLowQuotaStressMode() },
@@ -267,6 +293,9 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         val repo = (application as CatnipQuotaApp).repository
         CatnipWidgetUpdater.updateAllWidgets(this, repo.state.value)
+        lifecycleScope.launch {
+            repo.refreshRealtimeNow()
+        }
     }
 
     override fun onDestroy() {
@@ -275,6 +304,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleVoiceTriggerIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            if (shared.isNotBlank()) {
+                val repo = (application as CatnipQuotaApp).repository
+                val msg = repo.importUsageText(shared, sourceLabelTh = "🟢 ซิงค์ผ่าน Share Sheet")
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                intent.action = Intent.ACTION_MAIN
+                return
+            }
+        }
         val triggeredByExtra = intent?.getBooleanExtra(EXTRA_TRIGGER_VOICE, false) == true
         val triggeredByAction = intent?.action == ACTION_VOICE_MIC
         if (triggeredByExtra || triggeredByAction) {

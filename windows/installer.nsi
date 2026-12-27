@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
-Name "Catnip Quota Jar 1.6.2"
-OutFile "dist/Catnip-Quota-Jar-Setup-1.6.2.exe"
+Name "Catnip Quota Jar 1.7.0"
+OutFile "dist/Catnip-Quota-Jar-Setup-1.7.0.exe"
 Unicode True
 InstallDir "$LOCALAPPDATA\Programs\Catnip Quota Jar"
 InstallDirRegKey HKCU "Software\CatnipQuotaJar" "InstallDir"

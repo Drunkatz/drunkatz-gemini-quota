@@ -1,17 +1,24 @@
 const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const https = require('https');
 const { exec, execFile } = require('child_process');
 
 let mainWindow = null;
+let googleSyncWindow = null;
+let telemetryWatcher = null;
 let tray = null;
 let isExpanded = false;
 let isQuitting = false;
 let activeMicProc = null;
+let liveTraySummary = { pct: 76, label: 'กำลังโหลดโควต้า...', syncedLabel: '' };
 
-const BUBBLE_SIZE = { width: 224, height: 262 };
-const PANEL_SIZE = { width: 472, height: 750 };
+const GOOGLE_SYNC_PARTITION = 'persist:google-quota';
+const CHROME_DESKTOP_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const BUBBLE_SIZE = { width: 224, height: 266 };
+const PANEL_SIZE = { width: 472, height: 760 };
 
 function getStorePath() {
   return path.join(app.getPath('userData'), 'catnip-quota-state.json');
@@ -166,6 +173,11 @@ function rebuildTrayMenu() {
 
   const menu = Menu.buildFromTemplate([
     {
+      label: `🐱 โควต้าคงเหลือ ${liveTraySummary.pct}%${liveTraySummary.syncedLabel ? ' • ' + liveTraySummary.syncedLabel : ''}`,
+      enabled: false
+    },
+    { type: 'separator' },
+    {
       label: visible ? '📌 ซ่อนแมวเมาลง System Tray' : '🐱 แสดงแมวเมาลอยหน้าจอ',
       click: () => {
         if (visible) hideWindowToTray();
@@ -177,6 +189,18 @@ function rebuildTrayMenu() {
       click: () => {
         showWindowClean();
         mainWindow?.webContents.send('catnip:command', 'expand_home');
+      }
+    },
+    {
+      label: '🔄 ซิงค์โควต้าจริงเดี๋ยวนี้ (Live Sync)',
+      click: () => {
+        mainWindow?.webContents.send('catnip:command', 'live_sync_now');
+      }
+    },
+    {
+      label: '🌐 เชื่อมต่อบัญชี Google จริง (Live Login)',
+      click: () => {
+        openGoogleSyncWindow('https://one.google.com/ai/credits');
       }
     },
     {
@@ -509,8 +533,399 @@ ipcMain.handle('catnip:transcribe-audio-gemini', async (_event, payload) => {
   });
 });
 
+function getLiveTelemetryPath() {
+  return path.join(app.getPath('userData'), 'live-telemetry.json');
+}
+
+async function hasGoogleSessionCookies() {
+  try {
+    const ses = session.fromPartition(GOOGLE_SYNC_PARTITION);
+    const cookies = await ses.cookies.get({ domain: '.google.com' });
+    return cookies.some((c) => ['SID', 'HSID', 'SSID', '__Secure-1PSID', '__Secure-3PSID'].includes(c.name));
+  } catch (_) {
+    return false;
+  }
+}
+
+function sendLiveSyncPayload(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.webContents.send('catnip:live-sync-data', payload);
+    } catch (_) {}
+  }
+}
+
+function injectLiveSyncBarAndRead(win) {
+  if (!win || win.isDestroyed()) return;
+  const currentUrl = win.webContents.getURL() || '';
+  const js = `
+    (function() {
+      try {
+        if (!document.getElementById('catnip-live-sync-bar')) {
+          const bar = document.createElement('div');
+          bar.id = 'catnip-live-sync-bar';
+          bar.style.cssText = 'position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#0b1220ee;color:#f1f5f9;border:1.5px solid #34f5b5;border-radius:999px;padding:6px 12px;display:flex;gap:6px;align-items:center;font-family:Segoe UI,sans-serif;font-size:12px;box-shadow:0 8px 28px rgba(0,0,0,0.6);';
+          const tabs = [
+            ['💎 Credits', 'https://one.google.com/ai/credits'],
+            ['🎬 Flow', 'https://labs.google/fx/tools/flow'],
+            ['🚀 AGY', 'https://antigravity.google/docs/plans'],
+            ['✨ Gemini', 'https://gemini.google.com'],
+            ['📓 NB-LM', 'https://notebooklm.google.com'],
+            ['🔑 AI Studio', 'https://aistudio.google.com']
+          ];
+          bar.innerHTML = '<span style="color:#34f5b5;font-weight:800;margin-right:4px">🐱 Live Sync</span>' +
+            tabs.map(([lbl, u]) => '<a href="' + u + '" style="color:#e2e8f0;text-decoration:none;background:#1e293b;padding:4px 8px;border-radius:999px;font-weight:700">' + lbl + '</a>').join('');
+          document.body.appendChild(bar);
+        }
+        return (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 16000);
+      } catch (e) { return ''; }
+    })();
+  `;
+  win.webContents.executeJavaScript(js, true).then((text) => {
+    if (text && text.length > 20) {
+      sendLiveSyncPayload({
+        source: 'google_session',
+        sourceLabel: '🟢 Google Live Sync',
+        url: currentUrl,
+        text,
+        timestamp: Date.now()
+      });
+    }
+  }).catch(() => {});
+}
+
+function openGoogleSyncWindow(startUrl) {
+  const targetUrl =
+    typeof startUrl === 'string' && startUrl.startsWith('https://')
+      ? startUrl
+      : 'https://one.google.com/ai/credits';
+
+  if (googleSyncWindow && !googleSyncWindow.isDestroyed()) {
+    googleSyncWindow.show();
+    googleSyncWindow.focus();
+    googleSyncWindow.loadURL(targetUrl, { userAgent: CHROME_DESKTOP_UA }).catch(() => {});
+    return true;
+  }
+
+  googleSyncWindow = new BrowserWindow({
+    width: 1020,
+    height: 740,
+    title: '🐱 Catnip Live Google Sync — ล็อกอินครั้งเดียว ดึงโควต้าจริงอัตโนมัติ',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: GOOGLE_SYNC_PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  googleSyncWindow.webContents.setUserAgent(CHROME_DESKTOP_UA);
+  let pollTimer = null;
+
+  googleSyncWindow.webContents.on('did-finish-load', () => {
+    injectLiveSyncBarAndRead(googleSyncWindow);
+  });
+  googleSyncWindow.webContents.on('did-navigate-in-page', () => {
+    setTimeout(() => injectLiveSyncBarAndRead(googleSyncWindow), 1200);
+  });
+
+  pollTimer = setInterval(() => {
+    if (!googleSyncWindow || googleSyncWindow.isDestroyed()) {
+      clearInterval(pollTimer);
+      return;
+    }
+    injectLiveSyncBarAndRead(googleSyncWindow);
+  }, 3500);
+
+  googleSyncWindow.on('closed', () => {
+    if (pollTimer) clearInterval(pollTimer);
+    googleSyncWindow = null;
+  });
+
+  googleSyncWindow.loadURL(targetUrl, { userAgent: CHROME_DESKTOP_UA }).catch(() => {});
+  return true;
+}
+
+function scrapeHiddenGooglePage(url, timeoutMs = 11000) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let win = null;
+    const done = (text) => {
+      if (settled) return;
+      settled = true;
+      try {
+        if (win && !win.isDestroyed()) win.destroy();
+      } catch (_) {}
+      resolve({ url, text: text || '' });
+    };
+
+    const timer = setTimeout(() => done(''), timeoutMs);
+    try {
+      win = new BrowserWindow({
+        show: false,
+        width: 1024,
+        height: 720,
+        webPreferences: {
+          partition: GOOGLE_SYNC_PARTITION,
+          contextIsolation: true,
+          nodeIntegration: false
+        }
+      });
+      win.webContents.setUserAgent(CHROME_DESKTOP_UA);
+      win.webContents.on('did-finish-load', () => {
+        setTimeout(() => {
+          if (settled || !win || win.isDestroyed()) return;
+          win.webContents
+            .executeJavaScript('(document.body && document.body.innerText ? document.body.innerText : "").slice(0, 14000)', true)
+            .then((txt) => {
+              clearTimeout(timer);
+              done(String(txt || ''));
+            })
+            .catch(() => {
+              clearTimeout(timer);
+              done('');
+            });
+        }, 2200);
+      });
+      win.webContents.on('did-fail-load', () => {
+        clearTimeout(timer);
+        done('');
+      });
+      win.loadURL(url, { userAgent: CHROME_DESKTOP_UA }).catch(() => {
+        clearTimeout(timer);
+        done('');
+      });
+    } catch (_) {
+      clearTimeout(timer);
+      done('');
+    }
+  });
+}
+
+function probeGeminiApiLive(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) return Promise.resolve(null);
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const req = https.request(
+      {
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1beta/models?pageSize=1&key=${encodeURIComponent(key)}`,
+        method: 'GET',
+        timeout: 8000
+      },
+      (res) => {
+        let chunks = '';
+        res.on('data', (d) => { chunks += d; });
+        res.on('end', () => {
+          const latencyMs = Date.now() - started;
+          const status = res.statusCode || 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            exhausted: status === 429 || /RESOURCE_EXHAUSTED/i.test(chunks),
+            latencyMs
+          });
+        });
+      }
+    );
+    req.on('error', (err) => resolve({ ok: false, status: 0, exhausted: false, error: err.message }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ ok: false, status: 0, exhausted: false, error: 'timeout' });
+    });
+    req.end();
+  });
+}
+
+function readTailSafe(filePath, maxBytes = 65536) {
+  try {
+    const st = fs.statSync(filePath);
+    const size = st.size;
+    const start = Math.max(0, size - maxBytes);
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(size - start);
+    fs.readSync(fd, buf, 0, buf.length, start);
+    fs.closeSync(fd);
+    return buf.toString('utf8');
+  } catch (_) {
+    return '';
+  }
+}
+
+function scanLocalTelemetry() {
+  const result = {
+    rawTexts: [],
+    androidStudioCallsToday: null,
+    androidStudio429: false,
+    sources: []
+  };
+
+  // 1. Live Telemetry JSON bridge file (%APPDATA%/catnip-quota-windows/live-telemetry.json)
+  try {
+    const bridgePath = getLiveTelemetryPath();
+    if (fs.existsSync(bridgePath)) {
+      const raw = fs.readFileSync(bridgePath, 'utf8').trim();
+      if (raw) {
+        result.rawTexts.push({ url: 'local://telemetry', text: raw });
+        result.sources.push('Live Bridge JSON');
+      }
+    }
+  } catch (_) {}
+
+  // 2. Android Studio Gemini log scan (%LOCALAPPDATA%/Google/AndroidStudio*/log/idea.log)
+  try {
+    const localAppData = process.env.LOCALAPPDATA || '';
+    const googleDir = path.join(localAppData, 'Google');
+    if (localAppData && fs.existsSync(googleDir)) {
+      const dirs = fs.readdirSync(googleDir).filter((d) => d.startsWith('AndroidStudio'));
+      let bestLog = null;
+      let bestMtime = 0;
+      for (const d of dirs) {
+        const logPath = path.join(googleDir, d, 'log', 'idea.log');
+        if (fs.existsSync(logPath)) {
+          const mt = fs.statSync(logPath).mtimeMs;
+          if (mt > bestMtime) {
+            bestMtime = mt;
+            bestLog = logPath;
+          }
+        }
+      }
+      if (bestLog) {
+        const tail = readTailSafe(bestLog, 96 * 1024);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const lines = tail.split(/\r?\n/).filter((l) => l.includes(todayStr));
+        const geminiHits = lines.filter((l) => /studiobot|aida|gemini|mlkit\.llm/i.test(l)).length;
+        const hit429 = lines.some((l) => /studiobot|aida|gemini/i.test(l) && /429|RESOURCE_EXHAUSTED|quota/i.test(l));
+        if (geminiHits > 0 || hit429) {
+          result.androidStudioCallsToday = geminiHits;
+          result.androidStudio429 = hit429;
+          result.sources.push('Android Studio Log');
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 3. Local Antigravity / Gemini CLI recent status files in ~/.gemini
+  try {
+    const gemDir = path.join(os.homedir(), '.gemini');
+    if (fs.existsSync(gemDir)) {
+      const candidates = ['quota.json', 'usage.json', 'telemetry.json', 'antigravity-usage.json'];
+      for (const name of candidates) {
+        const p = path.join(gemDir, name);
+        if (fs.existsSync(p)) {
+          const raw = fs.readFileSync(p, 'utf8').slice(0, 8000);
+          if (raw) {
+            result.rawTexts.push({ url: 'https://antigravity.google/local', text: raw });
+            result.sources.push('Local ~/.gemini/' + name);
+          }
+        }
+      }
+    }
+  } catch (_) {}
+
+  return result;
+}
+
+function startTelemetryFileWatcher() {
+  try {
+    const dir = app.getPath('userData');
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    telemetryWatcher = fs.watch(dir, { persistent: false }, (_eventType, filename) => {
+      if (filename === 'live-telemetry.json') {
+        try {
+          const raw = fs.readFileSync(getLiveTelemetryPath(), 'utf8').trim();
+          if (raw) {
+            sendLiveSyncPayload({
+              source: 'local_file',
+              sourceLabel: '🟢 Live Telemetry File',
+              url: 'local://telemetry',
+              text: raw,
+              timestamp: Date.now()
+            });
+          }
+        } catch (_) {}
+      }
+    });
+  } catch (_) {}
+}
+
+ipcMain.handle('catnip:update-tray-status', (_event, info) => {
+  const pct = typeof info?.pct === 'number' ? Math.round(info.pct) : liveTraySummary.pct;
+  const label = String(info?.label || '');
+  const syncedLabel = String(info?.syncedLabel || '');
+  liveTraySummary = { pct, label, syncedLabel };
+  if (tray && !tray.isDestroyed()) {
+    const tip = `Catnip Quota: ${pct}%${label ? ' • ' + label : ''}${syncedLabel ? ' (' + syncedLabel + ')' : ''}`;
+    tray.setToolTip(tip.slice(0, 127));
+    rebuildTrayMenu();
+  }
+  return true;
+});
+
+ipcMain.handle('catnip:open-google-sync', (_event, url) => openGoogleSyncWindow(url));
+
+ipcMain.handle('catnip:google-session-status', async () => {
+  const signedIn = await hasGoogleSessionCookies();
+  return { signedIn };
+});
+
+ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
+  const apiKey = String(opts?.apiKey || '').trim();
+  const includeGoogleWeb = opts?.includeGoogleWeb !== false;
+  const local = scanLocalTelemetry();
+  const signedIn = await hasGoogleSessionCookies();
+  const rawTexts = [...local.rawTexts];
+  const sources = [...local.sources];
+
+  // Probe Gemini API live (free metadata check) when key is present
+  const apiProbe = apiKey ? await probeGeminiApiLive(apiKey) : null;
+  if (apiProbe) {
+    sources.push(apiProbe.ok ? `Gemini API (${apiProbe.latencyMs}ms)` : `Gemini API (HTTP ${apiProbe.status || 'ERR'})`);
+  }
+
+  // If user signed into Google inside the persistent Electron session, silently refresh official pages!
+  if (includeGoogleWeb && signedIn) {
+    const pages = await Promise.all([
+      scrapeHiddenGooglePage('https://one.google.com/ai/credits', 10000),
+      scrapeHiddenGooglePage('https://labs.google/fx/tools/flow', 10000)
+    ]);
+    for (const pg of pages) {
+      if (pg.text && pg.text.length > 30) {
+        rawTexts.push(pg);
+      }
+    }
+    sources.push('Google Live Session');
+  }
+
+  // Also try local `agy` CLI usage output non-blockingly if installed
+  const cliOut = await new Promise((resolve) => {
+    exec('agy status 2>&1 || agy --version 2>&1', { timeout: 2500 }, (_err, stdout) => {
+      resolve(String(stdout || '').trim());
+    });
+  });
+  if (cliOut && /%|credits?|quota/i.test(cliOut)) {
+    rawTexts.push({ url: 'https://antigravity.google/cli', text: cliOut });
+    sources.push('agy CLI');
+  }
+
+  return {
+    ok: true,
+    syncedAt: Date.now(),
+    signedIn,
+    sources,
+    rawTexts,
+    apiProbe,
+    androidStudioCallsToday: local.androidStudioCallsToday,
+    androidStudio429: local.androidStudio429
+  };
+});
+
 app.on('before-quit', () => {
   isQuitting = true;
+  if (telemetryWatcher) {
+    try { telemetryWatcher.close(); } catch (_) {}
+  }
 });
 
 app.whenReady().then(() => {
@@ -524,6 +939,7 @@ app.whenReady().then(() => {
   applyAutoStart(readWindowPrefs().autoStart);
   createWindow();
   createTray();
+  startTelemetryFileWatcher();
 });
 
 app.on('window-all-closed', () => {

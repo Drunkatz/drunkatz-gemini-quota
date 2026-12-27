@@ -357,17 +357,23 @@
       realPoolsBackup: null,
       simulationLabel: null,
       messages: [
-        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows (ระบบ Shared Pool 2 ชั้น + ย่อใส่ System Tray)!\nกดไมค์บนแมวลอยหรือกดค้างที่ตัวแมวเพื่อคุยถามโควต้าได้เลย!' }
+        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows v1.7 (Realtime Live Sync + System Tray)!\nกด "🌐 เชื่อมต่อบัญชี Google จริง" ครั้งเดียว แล้วแมวเมาจะซิงค์โควต้าจริงให้อัตโนมัติแบบเรียลไทม์!' }
       ],
       ttsEnabled: true,
       autoStartOnBoot: true,
       skipTaskbar: true,
-      bubbleTheme: 'transparent'
+      bubbleTheme: 'transparent',
+      autoSyncEnabled: true,
+      lastSyncedAt: 0,
+      syncSource: 'ประมาณการในเครื่อง (ยังไม่เชื่อม Google)'
     };
 
     let activeTab = 'ADVISOR';
     let isExpanded = !isElectron;
     let isListening = false;
+    let isSyncing = false;
+    let googleSessionSignedIn = false;
+    let lastSyncSummary = '';
     let recognition = null;
     let mediaRecorder = null;
     let mediaChunks = [];
@@ -378,6 +384,105 @@
     let replyTimer = null;
 
     let editingPoolId = null;
+
+    function pushLiveTrayStatus(report) {
+      if (!isElectron || !window.catnipDesktop.updateTrayStatus) return;
+      const elapsed = state.lastSyncedAt ? CatnipEngine.formatElapsedThai(state.lastSyncedAt) : 'ยังไม่ซิงค์';
+      window.catnipDesktop.updateTrayStatus({
+        pct: report.overallPct,
+        label: `AGY ${report.agyGooglePct}% • Gemini ${report.geminiPct}%`,
+        syncedLabel: elapsed
+      });
+    }
+
+    async function runLiveSync(includeGoogleWeb = true, showBanner = true) {
+      if (!isElectron || !window.catnipDesktop.syncLiveNow || isSyncing) return;
+      isSyncing = true;
+      if (showBanner) render();
+      try {
+        const res = await window.catnipDesktop.syncLiveNow({
+          apiKey: state.geminiApiKey,
+          includeGoogleWeb
+        });
+        googleSessionSignedIn = Boolean(res?.signedIn);
+        let totalApplied = 0;
+        const appliedLabels = [];
+
+        if (Array.isArray(res?.rawTexts)) {
+          for (const item of res.rawTexts) {
+            if (!item || !item.text) continue;
+            const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
+            const parsed = CatnipEngine.importUsageText(item.text, targetState, {
+              sourceUrl: item.url || '',
+              sourceLabel: googleSessionSignedIn ? '🟢 Google Live Sync' : '🟢 Local Telemetry'
+            });
+            if (parsed.count > 0) {
+              totalApplied += parsed.count;
+              appliedLabels.push(...parsed.updates);
+            }
+          }
+        }
+
+        // Apply live Android Studio idea.log activity
+        const targetPools = state.realPoolsBackup || state.pools;
+        if (typeof res?.androidStudioCallsToday === 'number' || res?.androidStudio429) {
+          const pAs = targetPools.find((x) => x.poolId === CatnipEngine.POOL_IDS.ANDROID_STUDIO);
+          if (pAs && !pAs.locked) {
+            if (res.androidStudio429) {
+              pAs.usedUnits = pAs.limitUnits;
+              totalApplied++;
+              appliedLabels.push('Android Studio (429 ถึงลิมิต)');
+            } else if (res.androidStudioCallsToday > pAs.usedUnits) {
+              pAs.usedUnits = Math.min(pAs.limitUnits, res.androidStudioCallsToday);
+              totalApplied++;
+              appliedLabels.push(`Android Studio ใช้แล้ว ${res.androidStudioCallsToday}`);
+            }
+          }
+        }
+
+        // Apply live Gemini / AI Studio API probe
+        if (res?.apiProbe) {
+          const pAi = targetPools.find((x) => x.poolId === CatnipEngine.POOL_IDS.AI_STUDIO);
+          if (pAi && !pAi.locked) {
+            if (res.apiProbe.exhausted) {
+              pAi.usedUnits = pAi.limitUnits;
+              totalApplied++;
+              appliedLabels.push('AI Studio API (429 เต็ม)');
+            } else if (res.apiProbe.ok) {
+              appliedLabels.push(`AI Studio API OK (${res.apiProbe.latencyMs}ms)`);
+            }
+          }
+        }
+
+        const now = res?.syncedAt || Date.now();
+        if (totalApplied > 0 || res?.apiProbe?.ok || googleSessionSignedIn) {
+          state.lastSyncedAt = now;
+          state.syncSource = (res?.sources && res.sources.length)
+            ? `🟢 LIVE • ${res.sources.slice(0, 2).join(' + ')}`
+            : '🟢 LIVE Synced';
+        }
+
+        if (totalApplied > 0) {
+          if (state.realPoolsBackup) {
+            // Keep simulation preview intact only if user didn't click manual Sync; manual sync restores live view
+            if (showBanner) ensureRealPoolsForEdit();
+          }
+          lastSyncSummary = `✅ อัปเดตโควต้าจริงแล้ว ${totalApplied} จุด (${appliedLabels.slice(0, 3).join(', ')})`;
+        } else if (res?.apiProbe?.ok) {
+          lastSyncSummary = `🟢 เช็ก Gemini API สดแล้ว OK (${res.apiProbe.latencyMs}ms)${googleSessionSignedIn ? ' + Google Session พร้อม' : ' • แนะนำเชื่อมต่อ Google Session เพิ่ม'}`;
+        } else if (googleSessionSignedIn) {
+          lastSyncSummary = '🟢 เชื่อม Google Session แล้ว (เปิดหน้าเว็บในปุ่ม Live Sync เพื่ออ่านค่าเพิ่มเติมได้ทันที)';
+        } else {
+          lastSyncSummary = '🟡 ยังไม่ได้ล็อกอิน Google Live Sync (กดปุ่ม "🌐 เชื่อมต่อบัญชี Google จริง" ครั้งเดียวเพื่อดึงค่าอัตโนมัติ)';
+        }
+        saveState();
+      } catch (e) {
+        lastSyncSummary = '⚠️ ซิงค์สดขัดข้องชั่วคราว ลองกดใหม่อีกครั้ง';
+      } finally {
+        isSyncing = false;
+        render();
+      }
+    }
 
     async function loadPersisted() {
       try {
@@ -409,7 +514,15 @@
               }
               return merged;
             });
-            state = { autoStartOnBoot: true, skipTaskbar: true, bubbleTheme: 'transparent', ...parsed };
+            state = {
+              autoStartOnBoot: true,
+              skipTaskbar: true,
+              bubbleTheme: 'transparent',
+              autoSyncEnabled: true,
+              lastSyncedAt: 0,
+              syncSource: 'ประมาณการในเครื่อง (ยังไม่เชื่อม Google)',
+              ...parsed
+            };
           }
         }
         if (isElectron && window.catnipDesktop.getAutoStart) {
@@ -418,6 +531,10 @@
         if (isElectron && window.catnipDesktop.getSkipTaskbar) {
           state.skipTaskbar = await window.catnipDesktop.getSkipTaskbar();
         }
+        if (isElectron && window.catnipDesktop.getGoogleSessionStatus) {
+          const sess = await window.catnipDesktop.getGoogleSessionStatus();
+          googleSessionSignedIn = Boolean(sess?.signedIn);
+        }
       } catch (_) {}
       if (CatnipEngine.applyAutoWindowResets(state)) {
         saveState();
@@ -425,6 +542,10 @@
       applyExpandedUI();
       applyBubbleThemeUI();
       render();
+      // Trigger non-blocking initial live sync shortly after startup!
+      if (isElectron && state.autoSyncEnabled) {
+        setTimeout(() => runLiveSync(googleSessionSignedIn, false), 1500);
+      }
     }
 
     function saveState() {
@@ -969,12 +1090,34 @@
       document.getElementById('hdr-sub').textContent = `10วิ: ~${r.total10sVideos} คลิป • ภาพ: ~${r.totalImages} • A4: ~${r.estimatedA4Pages.toLocaleString()} • ~${CatnipEngine.formatTokens(r.estimatedTokens)} tok`;
       document.getElementById('btn-tts').textContent = state.ttsEnabled ? '🔊' : '🔇';
       document.getElementById('btn-mic').classList.toggle('listening', isListening);
+      pushLiveTrayStatus(r);
+
+      const syncElapsed = CatnipEngine.formatElapsedThai(state.lastSyncedAt);
+      const isLiveConnected = Boolean(state.lastSyncedAt > 0 && (googleSessionSignedIn || String(state.syncSource || '').includes('LIVE')));
 
       renderTabs();
       const body = document.getElementById('scroll-body');
 
       if (activeTab === 'ADVISOR') {
         body.innerHTML = `
+          <div class="card" style="border-color:${isLiveConnected ? 'rgba(52,245,181,0.55)' : 'rgba(255,184,77,0.55)'};padding:10px 12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="font-size:11.5px;font-weight:800;color:${isLiveConnected ? 'var(--mint)' : 'var(--amber)'}">
+                  ${isSyncing ? '🔄 กำลังซิงค์โควต้าจริงแบบ Realtime...' : (isLiveConnected ? state.syncSource : '🟡 โหมดประมาณการในเครื่อง (ยังไม่เชื่อม Google จริง)')}
+                </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:2px;">
+                  อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b>${googleSessionSignedIn ? ' • เชื่อมบัญชี Google แล้ว' : ' • ล็อกอิน Google 1 ครั้งเพื่อดึงสดอัตโนมัติ'}
+                </div>
+              </div>
+              <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด'}</button>
+            </div>
+            ${lastSyncSummary ? `<div style="font-size:10px;color:#cbd5e1;margin-top:5px;line-height:1.35">${lastSyncSummary}</div>` : ''}
+            <div class="btn-row" style="margin-top:7px;">
+              <button class="btn-sm mint" id="btn-connect-google">${googleSessionSignedIn ? '🌐 เปิดหน้า Google Live Sync (เชื่อมแล้ว)' : '🌐 เชื่อมต่อบัญชี Google จริง (Live Sync)'}</button>
+            </div>
+          </div>
+
           <div class="card ${r.stage === 'KO_EMPTY' ? 'danger' : r.stage === 'WITHDRAWAL' ? 'amber' : ''}">
             ${isSim ? `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;margin-bottom:8px;border-radius:10px;background:rgba(255,184,77,.16);border:1px solid rgba(255,184,77,.65)">
@@ -1044,6 +1187,14 @@
             </div>
           </div>
         `;
+        document.getElementById('btn-live-sync-now').onclick = () => runLiveSync(true, true);
+        document.getElementById('btn-connect-google').onclick = () => {
+          if (isElectron && window.catnipDesktop.openGoogleSyncWindow) {
+            window.catnipDesktop.openGoogleSyncWindow('https://one.google.com/ai/credits');
+          } else {
+            window.open('https://one.google.com/ai/credits', '_blank');
+          }
+        };
         const restoreBannerBtn = document.getElementById('mood-restore-banner');
         if (restoreBannerBtn) restoreBannerBtn.onclick = () => setDemoMode('current');
         document.getElementById('mood-current').onclick = () => setDemoMode('current');
@@ -1060,6 +1211,24 @@
           `<option value="${p.id}" ${state.planId === p.id ? 'selected' : ''}>${p.titleTh} (${p.priceHint})</option>`
         ).join('');
         body.innerHTML = `
+          <div class="card" style="border-color:rgba(52,245,181,0.55)">
+            <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:6px">⚡ ซิงค์โควต้าจริงแบบ Realtime (Google Session + Local Log + API)</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-bottom:8px;line-height:1.4">
+              สถานะ: <b style="color:#e2e8f0">${state.syncSource}</b> • อัปเดต: <b style="color:var(--cyan)">${syncElapsed}</b>
+            </div>
+            <label class="toggle-row" style="margin-top:0">
+              <div>
+                <div style="font-size:12px;font-weight:700">ซิงค์โควต้าจริงอัตโนมัติทุก ~90 วินาที</div>
+                <div style="font-size:10px;color:var(--muted)">สแกน Google Session, Android Studio log, agy CLI และ Gemini API อัตโนมัติ</div>
+              </div>
+              <input type="checkbox" id="chk-autosync-sync" ${state.autoSyncEnabled ? 'checked' : ''} />
+            </label>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn-sm mint" id="btn-sync-connect-google">🌐 ล็อกอิน Google Live Sync</button>
+              <button class="btn-sm" id="btn-sync-live-now" style="border-color:var(--cyan);color:var(--cyan)">🔄 ซิงค์จริงเดี๋ยวนี้</button>
+            </div>
+            ${lastSyncSummary ? `<div style="font-size:10.5px;color:var(--mint);margin-top:6px">${lastSyncSummary}</div>` : ''}
+          </div>
           <div class="card">
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">📌 System Tray & การเปิดเครื่อง (Windows)</div>
             <label class="toggle-row" style="margin-top:0">
@@ -1116,6 +1285,19 @@
             </div>
           </div>
         `;
+        document.getElementById('chk-autosync-sync').onchange = (e) => {
+          state.autoSyncEnabled = Boolean(e.target.checked);
+          saveState();
+          render();
+        };
+        document.getElementById('btn-sync-connect-google').onclick = () => {
+          if (isElectron && window.catnipDesktop.openGoogleSyncWindow) {
+            window.catnipDesktop.openGoogleSyncWindow('https://one.google.com/ai/credits');
+          } else {
+            window.open('https://one.google.com/ai/credits', '_blank');
+          }
+        };
+        document.getElementById('btn-sync-live-now').onclick = () => runLiveSync(true, true);
         document.getElementById('chk-skiptaskbar-sync').onchange = (e) => setSkipTaskbar(e.target.checked);
         document.getElementById('chk-autostart-sync').onchange = (e) => setAutoStart(e.target.checked);
         document.getElementById('btn-sync-hide-tray').onclick = () => {
@@ -1142,11 +1324,14 @@
           state.geminiApiKey = (document.getElementById('inp-apikey').value || '').trim();
           saveState();
           const st = document.getElementById('apikey-status');
-          if (st) st.textContent = state.geminiApiKey ? '✓ บันทึก API Key แล้ว! กด 🎤 คุยภาษาไทยตรงจากตัวแมวลอยได้เลย' : 'ล้าง API Key แล้ว (สลับกลับโหมด Windows Mic / Win+H)';
+          if (st) st.textContent = state.geminiApiKey ? '✓ บันทึก API Key แล้ว! กำลังเช็กสถานะ API สด...' : 'ล้าง API Key แล้ว (สลับกลับโหมด Windows Mic / Win+H)';
+          if (state.geminiApiKey && isElectron) runLiveSync(false, true);
         };
         document.getElementById('btn-do-sync').onclick = () => {
           ensureRealPoolsForEdit();
-          const res = CatnipEngine.importUsageText(document.getElementById('txt-sync').value, state);
+          const res = CatnipEngine.importUsageText(document.getElementById('txt-sync').value, state, {
+            sourceLabel: '✏️ ซิงค์จากข้อความ'
+          });
           saveState();
           render();
           const st = document.getElementById('sync-status');
@@ -1158,13 +1343,19 @@
             st.textContent = 'ฟีเจอร์ตรวจ CLI ทำงานเมื่อรันบน Windows Desktop App';
             return;
           }
+          await runLiveSync(false, true);
           const res = await window.catnipDesktop.probeLocalCli();
-          st.textContent = res.ok ? `พบ CLI ในเครื่อง:\n${res.output}` : 'ยังไม่พบ agy/android CLI บน PATH (วางตัวเลขซิงค์ด้านบนได้เลย)';
+          st.textContent = res.ok ? `พบ CLI ในเครื่อง:\n${res.output}` : (lastSyncSummary || 'ยังไม่พบ agy/android CLI บน PATH');
         };
         body.querySelectorAll('[data-url]').forEach((btn) => {
           btn.onclick = () => {
-            if (isElectron) window.catnipDesktop.openExternal(btn.dataset.url);
-            else window.open(btn.dataset.url, '_blank');
+            if (isElectron && window.catnipDesktop.openGoogleSyncWindow) {
+              window.catnipDesktop.openGoogleSyncWindow(btn.dataset.url);
+            } else if (isElectron) {
+              window.catnipDesktop.openExternal(btn.dataset.url);
+            } else {
+              window.open(btn.dataset.url, '_blank');
+            }
           };
         });
       } else {
@@ -1259,6 +1450,7 @@
     if (isElectron && window.catnipDesktop.onCommand) {
       window.catnipDesktop.onCommand((cmd) => {
         if (cmd === 'expand_home') { activeTab = 'ADVISOR'; setExpanded(true); }
+        if (cmd === 'live_sync_now') runLiveSync(true, true);
         if (cmd === 'voice_mic') triggerVoiceRecognition(!isExpanded);
         if (cmd === 'theme_transparent') setBubbleTheme('transparent');
         if (cmd === 'theme_white') setBubbleTheme('white');
@@ -1266,6 +1458,26 @@
         if (cmd === 'demo_current') setDemoMode('current');
         if (cmd === 'demo_full') setDemoMode('full');
         if (cmd === 'demo_empty') setDemoMode('empty');
+      });
+    }
+    if (isElectron && window.catnipDesktop.onLiveSyncData) {
+      window.catnipDesktop.onLiveSyncData((payload) => {
+        if (!payload || !payload.text) return;
+        if (payload.source === 'google_session') googleSessionSignedIn = true;
+        const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
+        const parsed = CatnipEngine.importUsageText(payload.text, targetState, {
+          now: payload.timestamp || Date.now(),
+          sourceUrl: payload.url || '',
+          sourceLabel: payload.sourceLabel || '🟢 Google Live Sync'
+        });
+        if (parsed.count > 0) {
+          if (state.realPoolsBackup) ensureRealPoolsForEdit();
+          state.lastSyncedAt = payload.timestamp || Date.now();
+          state.syncSource = payload.sourceLabel || '🟢 Google Live Sync';
+          lastSyncSummary = `✅ ดึงโควต้าสดสำเร็จ (${parsed.updates.slice(0, 3).join(', ')})`;
+          saveState();
+          render();
+        }
       });
     }
     if (isElectron && window.catnipDesktop.onAutoStartChanged) {
@@ -1283,13 +1495,25 @@
       });
     }
 
-    // Periodically check expired 5h/daily/weekly/monthly windows every 60s
+    // 15-second live ticker: refreshes countdown clocks, auto-resets, sync elapsed age, and System Tray tooltip!
     setInterval(() => {
-      if (CatnipEngine.applyAutoWindowResets(state)) {
-        saveState();
+      const changed = CatnipEngine.applyAutoWindowResets(state);
+      if (changed) saveState();
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      const userTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+      if (!userTyping) {
         render();
+      } else {
+        pushLiveTrayStatus(CatnipEngine.analyze(state));
       }
-    }, 60000);
+    }, 15000);
+
+    // 90-second automatic background Live Sync (Google Session + Local Telemetry + Gemini API)
+    setInterval(() => {
+      if (isElectron && state.autoSyncEnabled && !isSyncing) {
+        runLiveSync(googleSessionSignedIn, false);
+      }
+    }, 90000);
 
     function tick(now) {
       const r = CatnipEngine.analyze(state);
