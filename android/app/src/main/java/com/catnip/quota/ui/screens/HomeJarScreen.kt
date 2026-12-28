@@ -65,6 +65,7 @@ fun HomeJarScreen(
     onRequestOverlayPermission: () -> Unit,
     onEnableBoth: () -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
+    onToggleLockScreenNotification: (Boolean) -> Unit,
     onRestoreRealStatus: () -> Unit,
     onOpenLiveGoogleSync: () -> Unit,
     onRefreshRealtimeNow: () -> Unit,
@@ -527,6 +528,47 @@ fun HomeJarScreen(
                         )
                     )
                 }
+
+                // Lock-Screen Rich Notification + Lock Screen Widget Info
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CatnipColors.BgCardElevated)
+                        .border(
+                            1.dp,
+                            if (state.lockScreenNotificationEnabled) CatnipColors.CatnipCyan.copy(alpha = 0.55f)
+                            else Color.Transparent,
+                            RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "🔒 การ์ดแมวเมา % ค้างบนหน้าจอล็อก (Lock Screen)",
+                            color = CatnipColors.CatnipCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "โชว์รูปแมวถือโถ + % + คลิป/AGY + ปุ่มซิงค์/ไมค์บนหน้าจอล็อก (ทำงานแม้ปิด Float!) • Widget ทั้ง 3 ขนาดรองรับปักบนหน้าจอล็อกแล้ว (Samsung One UI / Android 15+)",
+                            color = CatnipColors.TextSecondary,
+                            fontSize = 9.5.sp,
+                            lineHeight = 13.sp
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = state.lockScreenNotificationEnabled,
+                        onCheckedChange = onToggleLockScreenNotification,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF042219),
+                            checkedTrackColor = CatnipColors.CatnipCyan
+                        )
+                    )
+                }
             }
         }
 
@@ -626,17 +668,23 @@ fun HomeJarScreen(
             }
         }
 
-        // 5 Google Environment Categories Overview
+        // Google Environment Categories Overview (filtered by user's checked Pools!)
         item {
-            Text(
-                text = "โควต้าแยกตามบริการ Google Environment",
-                color = CatnipColors.TextPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "โควต้าแยกตามบริการที่เลือก (${state.activePools.size}/${state.pools.size} Pool)",
+                    color = CatnipColors.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
-        items(ServiceCategory.entries) { category ->
+        items(state.enabledCategories) { category ->
             val ratio = state.categoryRatio(category)
             val pct = state.categoryPercent(category)
             val catPools = state.poolsFor(category).filter { !it.isLockedOnCurrentPlan }

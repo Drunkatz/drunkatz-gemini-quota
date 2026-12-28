@@ -56,9 +56,10 @@ fun QuotasDetailScreen(
 ) {
     var editingPool by remember { mutableStateOf<QuotaPool?>(null) }
 
-    val filteredPools = remember(state.pools, selectedCategory) {
-        if (selectedCategory == null) state.pools
-        else state.pools.filter { it.category == selectedCategory }
+    val filteredPools = remember(state.pools, state.enabledPoolIds, selectedCategory) {
+        val visible = state.pools.filter { state.isPoolEnabled(it.poolId) }
+        if (selectedCategory == null) visible
+        else visible.filter { it.category == selectedCategory }
     }
 
     Column(
@@ -66,19 +67,19 @@ fun QuotasDetailScreen(
             .fillMaxSize()
             .background(CatnipColors.BgDeep)
     ) {
-        // Filter Chips
+        // Filter Chips (ONLY enabled categories!)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
                 FilterChipPill(
-                    label = "ทุก Pool (${state.activePools.size})",
+                    label = "ที่เลือก (${state.activePools.size})",
                     selected = selectedCategory == null,
                     onClick = { onSelectCategory(null) }
                 )
             }
-            items(ServiceCategory.entries) { cat ->
+            items(state.enabledCategories) { cat ->
                 FilterChipPill(
                     label = "${cat.emoji} ${cat.shortLabel} ${state.categoryPercent(cat)}%",
                     selected = selectedCategory == cat,

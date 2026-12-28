@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, session, Notification, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -7,7 +7,11 @@ const { exec, execFile } = require('child_process');
 
 let mainWindow = null;
 let googleSyncWindow = null;
+let screensaverWindow = null;
 let telemetryWatcher = null;
+let idleMonitorTimer = null;
+let isSystemLocked = false;
+let lastLiveSnapshot = null;
 let tray = null;
 let isExpanded = false;
 let isQuitting = false;
@@ -29,14 +33,26 @@ function getPrefsPath() {
 }
 
 function readWindowPrefs() {
-  const defaults = { autoStart: true, skipTaskbar: true };
+  const defaults = {
+    autoStart: true,
+    skipTaskbar: true,
+    lockAlertsEnabled: true,
+    screensaverEnabled: true,
+    screensaverIdleMinutes: 3
+  };
   try {
     const file = getPrefsPath();
     if (fs.existsSync(file)) {
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
       return {
         autoStart: typeof data.autoStart === 'boolean' ? data.autoStart : defaults.autoStart,
-        skipTaskbar: typeof data.skipTaskbar === 'boolean' ? data.skipTaskbar : defaults.skipTaskbar
+        skipTaskbar: typeof data.skipTaskbar === 'boolean' ? data.skipTaskbar : defaults.skipTaskbar,
+        lockAlertsEnabled: typeof data.lockAlertsEnabled === 'boolean' ? data.lockAlertsEnabled : defaults.lockAlertsEnabled,
+        screensaverEnabled: typeof data.screensaverEnabled === 'boolean' ? data.screensaverEnabled : defaults.screensaverEnabled,
+        screensaverIdleMinutes:
+          typeof data.screensaverIdleMinutes === 'number' && data.screensaverIdleMinutes >= 1
+            ? data.screensaverIdleMinutes
+            : defaults.screensaverIdleMinutes
       };
     }
     // Migrate legacy autostart config if present
@@ -226,6 +242,39 @@ function rebuildTrayMenu() {
           click: () => mainWindow?.webContents.send('catnip:command', 'theme_black')
         }
       ]
+    },
+    { type: 'separator' },
+    {
+      label: '🖥️ เปิดโหมดพักหน้าจอแมวเมาเดี๋ยวนี้ (Screen Saver)',
+      click: () => openScreensaver(lastLiveSnapshot)
+    },
+    {
+      label: `🖥️ พักหน้าจอแมวเมาอัตโนมัติ (ว่าง ${prefs.screensaverIdleMinutes} นาที)`,
+      type: 'checkbox',
+      checked: prefs.screensaverEnabled,
+      click: (item) => {
+        const next = saveWindowPrefs({ screensaverEnabled: item.checked });
+        rebuildTrayMenu();
+        mainWindow?.webContents.send('catnip:lockprefs-changed', next);
+      }
+    },
+    {
+      label: '🔔 แจ้งเตือนหน้าจอล็อก (โควต้าหมด / รีเซ็ตเต็ม 100%)',
+      type: 'checkbox',
+      checked: prefs.lockAlertsEnabled,
+      click: (item) => {
+        const next = saveWindowPrefs({ lockAlertsEnabled: item.checked });
+        rebuildTrayMenu();
+        mainWindow?.webContents.send('catnip:lockprefs-changed', next);
+      }
+    },
+    {
+      label: '🔔 ทดสอบแจ้งเตือนหน้าจอล็อกเดี๋ยวนี้',
+      click: () =>
+        sendLockScreenAlert({
+          title: `🐱 Catnip Quota Jar • เหลือ ${liveTraySummary.pct}%`,
+          body: 'ทดสอบแจ้งเตือนบนหน้าจอล็อก Windows เรียบร้อย! เหมียวพร้อมเฝ้าโควต้าให้เจ้านายแล้ว 🌿🔒'
+        })
     },
     { type: 'separator' },
     {
@@ -921,14 +970,159 @@ ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   };
 });
 
+function sendLockScreenAlert(payload) {
+  try {
+    if (!Notification.isSupported()) return false;
+    const iconPath = path.join(__dirname, 'renderer', 'maewmao_credit.png');
+    const n = new Notification({
+      title: String(payload?.title || '🐱 Catnip Quota Jar'),
+      body: String(payload?.body || 'อัปเดตสถานะโควต้า Google AI'),
+      icon: fs.existsSync(iconPath) ? iconPath : undefined,
+      silent: Boolean(payload?.silent)
+    });
+    n.on('click', () => {
+      showWindowClean();
+      mainWindow?.webContents.send('catnip:command', 'expand_home');
+    });
+    n.show();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function closeScreensaver() {
+  if (screensaverWindow && !screensaverWindow.isDestroyed()) {
+    try { screensaverWindow.destroy(); } catch (_) {}
+  }
+  screensaverWindow = null;
+  return true;
+}
+
+function openScreensaver(snapshot) {
+  if (snapshot) lastLiveSnapshot = snapshot;
+  if (screensaverWindow && !screensaverWindow.isDestroyed()) {
+    if (lastLiveSnapshot) {
+      try { screensaverWindow.webContents.send('catnip:screensaver-data', lastLiveSnapshot); } catch (_) {}
+    }
+    screensaverWindow.show();
+    screensaverWindow.focus();
+    return true;
+  }
+
+  const display = screen.getPrimaryDisplay();
+  const bounds = display.bounds;
+
+  screensaverWindow = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    fullscreen: true,
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    backgroundColor: '#050814',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  screensaverWindow.setAlwaysOnTop(true, 'screen-saver');
+  screensaverWindow.webContents.on('did-finish-load', () => {
+    if (lastLiveSnapshot && screensaverWindow && !screensaverWindow.isDestroyed()) {
+      try { screensaverWindow.webContents.send('catnip:screensaver-data', lastLiveSnapshot); } catch (_) {}
+    }
+  });
+  screensaverWindow.on('closed', () => {
+    screensaverWindow = null;
+  });
+  screensaverWindow.loadFile(path.join(__dirname, 'renderer', 'screensaver.html')).catch(() => {});
+  return true;
+}
+
+function startIdleMonitor() {
+  try {
+    powerMonitor.on('lock-screen', () => {
+      isSystemLocked = true;
+      closeScreensaver();
+    });
+    powerMonitor.on('unlock-screen', () => {
+      isSystemLocked = false;
+    });
+    powerMonitor.on('suspend', () => {
+      closeScreensaver();
+    });
+  } catch (_) {}
+
+  if (idleMonitorTimer) clearInterval(idleMonitorTimer);
+  idleMonitorTimer = setInterval(() => {
+    try {
+      const prefs = readWindowPrefs();
+      if (!prefs.screensaverEnabled || isSystemLocked || screensaverWindow) return;
+      const idleSec = powerMonitor.getSystemIdleTime();
+      const thresholdSec = Math.max(60, Math.round((prefs.screensaverIdleMinutes || 3) * 60));
+      if (idleSec >= thresholdSec) {
+        openScreensaver(lastLiveSnapshot);
+      }
+    } catch (_) {}
+  }, 5000);
+}
+
+ipcMain.handle('catnip:get-lock-prefs', () => {
+  const p = readWindowPrefs();
+  return {
+    lockAlertsEnabled: p.lockAlertsEnabled,
+    screensaverEnabled: p.screensaverEnabled,
+    screensaverIdleMinutes: p.screensaverIdleMinutes
+  };
+});
+
+ipcMain.handle('catnip:set-lock-prefs', (_event, partial) => {
+  const patch = {};
+  if (typeof partial?.lockAlertsEnabled === 'boolean') patch.lockAlertsEnabled = partial.lockAlertsEnabled;
+  if (typeof partial?.screensaverEnabled === 'boolean') patch.screensaverEnabled = partial.screensaverEnabled;
+  if (typeof partial?.screensaverIdleMinutes === 'number' && partial.screensaverIdleMinutes >= 1) {
+    patch.screensaverIdleMinutes = partial.screensaverIdleMinutes;
+  }
+  const next = saveWindowPrefs(patch);
+  rebuildTrayMenu();
+  return next;
+});
+
+ipcMain.handle('catnip:send-lock-alert', (_event, payload) => {
+  const prefs = readWindowPrefs();
+  if (!payload?.force && !prefs.lockAlertsEnabled) return false;
+  return sendLockScreenAlert(payload);
+});
+
+ipcMain.handle('catnip:launch-screensaver', (_event, snapshot) => openScreensaver(snapshot));
+ipcMain.handle('catnip:dismiss-screensaver', () => closeScreensaver());
+ipcMain.handle('catnip:push-screensaver-snapshot', (_event, snapshot) => {
+  if (snapshot) lastLiveSnapshot = snapshot;
+  if (screensaverWindow && !screensaverWindow.isDestroyed() && lastLiveSnapshot) {
+    try { screensaverWindow.webContents.send('catnip:screensaver-data', lastLiveSnapshot); } catch (_) {}
+  }
+  return true;
+});
+
 app.on('before-quit', () => {
   isQuitting = true;
+  closeScreensaver();
+  if (idleMonitorTimer) clearInterval(idleMonitorTimer);
   if (telemetryWatcher) {
     try { telemetryWatcher.close(); } catch (_) {}
   }
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.catnip.quota.windows');
+  }
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
     return ['media', 'audioCapture', 'microphone', 'speech'].includes(permission);
   });
@@ -940,6 +1134,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   startTelemetryFileWatcher();
+  startIdleMonitor();
 });
 
 app.on('window-all-closed', () => {

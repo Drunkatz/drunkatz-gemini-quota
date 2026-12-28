@@ -354,16 +354,20 @@
       planId: 'AI_PRO',
       geminiApiKey: '',
       pools: CatnipEngine.buildPools('AI_PRO', Date.now(), true),
+      enabledPoolIds: [], // empty = all pools enabled; non-empty = ONLY checked pools!
       realPoolsBackup: null,
       simulationLabel: null,
       messages: [
-        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows v1.7 (Realtime Live Sync + System Tray)!\nกด "🌐 เชื่อมต่อบัญชี Google จริง" ครั้งเดียว แล้วแมวเมาจะซิงค์โควต้าจริงให้อัตโนมัติแบบเรียลไทม์!' }
+        { isUser: false, text: 'เหมียวว~ 🌿 ยินดีต้อนรับสู่ Catnip Quota Windows v1.8 (เลือก Pool ที่ใช้จริง + พักหน้าจอนับถอยหลัง + แจ้งเตือนหน้าจอล็อก)!\nติ๊กเลือกเฉพาะ Pool ที่คุณใช้ประจำ (เช่น Gemini + AGY + Flow) ได้เลย!' }
       ],
       ttsEnabled: true,
       autoStartOnBoot: true,
       skipTaskbar: true,
       bubbleTheme: 'transparent',
       autoSyncEnabled: true,
+      lockAlertsEnabled: true,
+      screensaverEnabled: true,
+      screensaverIdleMinutes: 3,
       lastSyncedAt: 0,
       syncSource: 'ประมาณการในเครื่อง (ยังไม่เชื่อม Google)'
     };
@@ -374,6 +378,7 @@
     let isSyncing = false;
     let googleSessionSignedIn = false;
     let lastSyncSummary = '';
+    let lastRealPctForAlert = null;
     let recognition = null;
     let mediaRecorder = null;
     let mediaChunks = [];
@@ -385,14 +390,99 @@
 
     let editingPoolId = null;
 
-    function pushLiveTrayStatus(report) {
-      if (!isElectron || !window.catnipDesktop.updateTrayStatus) return;
-      const elapsed = state.lastSyncedAt ? CatnipEngine.formatElapsedThai(state.lastSyncedAt) : 'ยังไม่ซิงค์';
-      window.catnipDesktop.updateTrayStatus({
+    function buildScreensaverSnapshot(report) {
+      const trackedPools = (report.activePools || []).map((p) => ({
+        name: p.titleTh.split('(')[0].trim().replace(/^Pool รวม\s*/i, ''),
+        pct: Math.round(CatnipEngine.poolRatio(p) * 100),
+        resetAt: p.resetAt || Date.now(),
+        windowLabel: p.windowLabel || 'รอบหลัก'
+      }));
+      return {
+        ratio: report.overallRatio,
         pct: report.overallPct,
-        label: `AGY ${report.agyGooglePct}% • Gemini ${report.geminiPct}%`,
-        syncedLabel: elapsed
-      });
+        stage: report.stage,
+        bubble: report.moodBubble,
+        planBadge: report.plan.badgeShort,
+        videos: report.total10sVideos,
+        images: report.totalImages,
+        a4: report.estimatedA4Pages.toLocaleString(),
+        syncLabel: `${state.syncSource || 'Catnip Live'} • ${CatnipEngine.formatElapsedThai(state.lastSyncedAt)}`,
+        trackedPools
+      };
+    }
+
+    function pushLiveTrayStatus(report) {
+      if (!isElectron) return;
+      if (window.catnipDesktop.updateTrayStatus) {
+        const elapsed = state.lastSyncedAt ? CatnipEngine.formatElapsedThai(state.lastSyncedAt) : 'ยังไม่ซิงค์';
+        window.catnipDesktop.updateTrayStatus({
+          pct: report.overallPct,
+          label: `${report.activePools.length} Pool • คลิป ~${report.total10sVideos}`,
+          syncedLabel: elapsed
+        });
+      }
+      if (window.catnipDesktop.pushScreensaverSnapshot) {
+        window.catnipDesktop.pushScreensaverSnapshot(buildScreensaverSnapshot(report));
+      }
+    }
+
+    function maybeFireLockAlert(report, isSim) {
+      if (!isElectron || !window.catnipDesktop.sendLockAlert || isSim || !state.lockAlertsEnabled) return;
+      const pct = report.overallPct;
+      if (lastRealPctForAlert !== null) {
+        if (lastRealPctForAlert >= 20 && pct < 20) {
+          window.catnipDesktop.sendLockAlert({
+            title: `😵 ของขาด! โควต้าเหลือ ${pct}%`,
+            body: `แมวไม่ไหวแล้ว catnip หมด... รอ refill quota ก่อนนะครับ เอื้อๆๆๆ (${report.activePools.length} Pool ที่ติดตาม)`
+          });
+        } else if (lastRealPctForAlert < 70 && pct >= 85) {
+          window.catnipDesktop.sendLockAlert({
+            title: `🌿 เมาล้นขวดแล้ว!! โควต้ารีเซ็ตเป็น ${pct}%`,
+            body: `โควต้าใน Pool ที่คุณเลือกกลับมาเต็มแล้ว ลุยงานต่อได้เต็มสูบเลยเจ้านาย!`
+          });
+        }
+      }
+      lastRealPctForAlert = pct;
+    }
+
+    async function updateLockPrefs(partial) {
+      Object.assign(state, partial);
+      if (isElectron && window.catnipDesktop.setLockPrefs) {
+        await window.catnipDesktop.setLockPrefs(partial);
+      }
+      saveState();
+      render();
+    }
+
+    function togglePoolEnabled(poolId) {
+      const allIds = state.pools.map((p) => p.poolId);
+      let current = Array.isArray(state.enabledPoolIds) && state.enabledPoolIds.length
+        ? state.enabledPoolIds.slice()
+        : allIds.slice();
+      if (current.includes(poolId)) {
+        if (current.length <= 1) return; // keep at least 1 pool checked
+        current = current.filter((id) => id !== poolId);
+      } else {
+        current.push(poolId);
+      }
+      state.enabledPoolIds = current.length >= allIds.length ? [] : current;
+      saveState();
+      render();
+    }
+
+    function setPoolPreset(preset) {
+      if (preset === 'core3') {
+        state.enabledPoolIds = [
+          CatnipEngine.POOL_IDS.GEMINI_APP,
+          CatnipEngine.POOL_IDS.AGY_GEMINI,
+          CatnipEngine.POOL_IDS.AGY_CLAUDE,
+          CatnipEngine.POOL_IDS.FLOW_CREDITS
+        ];
+      } else {
+        state.enabledPoolIds = [];
+      }
+      saveState();
+      render();
     }
 
     async function runLiveSync(includeGoogleWeb = true, showBanner = true) {
@@ -519,6 +609,10 @@
               skipTaskbar: true,
               bubbleTheme: 'transparent',
               autoSyncEnabled: true,
+              lockAlertsEnabled: true,
+              screensaverEnabled: true,
+              screensaverIdleMinutes: 3,
+              enabledPoolIds: [],
               lastSyncedAt: 0,
               syncSource: 'ประมาณการในเครื่อง (ยังไม่เชื่อม Google)',
               ...parsed
@@ -530,6 +624,14 @@
         }
         if (isElectron && window.catnipDesktop.getSkipTaskbar) {
           state.skipTaskbar = await window.catnipDesktop.getSkipTaskbar();
+        }
+        if (isElectron && window.catnipDesktop.getLockPrefs) {
+          const lp = await window.catnipDesktop.getLockPrefs();
+          if (lp) {
+            state.lockAlertsEnabled = Boolean(lp.lockAlertsEnabled);
+            state.screensaverEnabled = Boolean(lp.screensaverEnabled);
+            state.screensaverIdleMinutes = Number(lp.screensaverIdleMinutes) || 3;
+          }
         }
         if (isElectron && window.catnipDesktop.getGoogleSessionStatus) {
           const sess = await window.catnipDesktop.getGoogleSessionStatus();
@@ -985,15 +1087,22 @@
     ];
 
     function renderTabs() {
-      const tabs = [
-        { id: 'ADVISOR', label: '🏠 หน้าหลัก/คุ้มสุด' },
+      const enabledCats = new Set(
+        (state.pools || [])
+          .filter((p) => CatnipEngine.isPoolEnabled(state, p.poolId))
+          .map((p) => p.category)
+      );
+      const allTabs = [
+        { id: 'ADVISOR', label: '🏠 หน้าหลัก/คุ้มสุด', always: true },
         { id: 'GEMINI', label: '✨ Gemini' },
         { id: 'ANTIGRAVITY', label: '🚀 AGY' },
         { id: 'FLOW', label: '🎬 Flow' },
         { id: 'NOTEBOOK_LM', label: '📓 NB-LM' },
         { id: 'OTHERS', label: '🤖 Studio API/อื่นๆ' },
-        { id: 'SYNC', label: '⚙️ บัญชี/เปิดเครื่อง' }
+        { id: 'SYNC', label: '⚙️ บัญชี/Pool/พักจอ', always: true }
       ];
+      const tabs = allTabs.filter((t) => t.always || enabledCats.has(t.id));
+      if (!tabs.some((t) => t.id === activeTab)) activeTab = 'ADVISOR';
       const bar = document.getElementById('tabs-bar');
       bar.innerHTML = tabs.map((t) =>
         `<button class="tab-pill ${activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>`
@@ -1091,6 +1200,7 @@
       document.getElementById('btn-tts').textContent = state.ttsEnabled ? '🔊' : '🔇';
       document.getElementById('btn-mic').classList.toggle('listening', isListening);
       pushLiveTrayStatus(r);
+      maybeFireLockAlert(r, isSim);
 
       const syncElapsed = CatnipEngine.formatElapsedThai(state.lastSyncedAt);
       const isLiveConnected = Boolean(state.lastSyncedAt > 0 && (googleSessionSignedIn || String(state.syncSource || '').includes('LIVE')));
@@ -1107,14 +1217,16 @@
                   ${isSyncing ? '🔄 กำลังซิงค์โควต้าจริงแบบ Realtime...' : (isLiveConnected ? state.syncSource : '🟡 โหมดประมาณการในเครื่อง (ยังไม่เชื่อม Google จริง)')}
                 </div>
                 <div style="font-size:10px;color:var(--muted);margin-top:2px;">
-                  อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b>${googleSessionSignedIn ? ' • เชื่อมบัญชี Google แล้ว' : ' • ล็อกอิน Google 1 ครั้งเพื่อดึงสดอัตโนมัติ'}
+                  อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b> • กำลังติดตาม <b style="color:var(--mint)">${r.activePools.length}/${r.allPools.length} Pool</b>
                 </div>
               </div>
               <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด'}</button>
             </div>
             ${lastSyncSummary ? `<div style="font-size:10px;color:#cbd5e1;margin-top:5px;line-height:1.35">${lastSyncSummary}</div>` : ''}
             <div class="btn-row" style="margin-top:7px;">
-              <button class="btn-sm mint" id="btn-connect-google">${googleSessionSignedIn ? '🌐 เปิดหน้า Google Live Sync (เชื่อมแล้ว)' : '🌐 เชื่อมต่อบัญชี Google จริง (Live Sync)'}</button>
+              <button class="btn-sm mint" id="btn-connect-google">${googleSessionSignedIn ? '🌐 Google Live Sync (เชื่อมแล้ว)' : '🌐 เชื่อม Google จริง'}</button>
+              <button class="btn-sm" id="btn-home-screensaver" style="border-color:var(--cyan);color:var(--cyan)">🖥️ พักหน้าจอนับถอยหลัง</button>
+              <button class="btn-sm" id="btn-home-pick-pools" style="border-color:var(--violet);color:#c4b5fd">✅ เลือก Pool (${r.activePools.length})</button>
             </div>
           </div>
 
@@ -1159,14 +1271,14 @@
 
           <div class="kpi-grid">
             <div class="kpi"><div class="kpi-lbl">🎬 คลิป 10 วิ (ไม่นับซ้ำ Pool)</div><div class="kpi-val">~${r.total10sVideos} คลิป 720p</div><div class="kpi-lbl">Flow 360p ดราฟต์ได้ ${r.flow10s360p} คลิป</div></div>
-            <div class="kpi"><div class="kpi-lbl">🎨 เจนภาพ (Whisk+แบ่ง Gemini)</div><div class="kpi-val">~${r.totalImages} ภาพ</div><div class="kpi-lbl">Whisk แยก ${r.whiskImg} + Gemini ${r.gemBalancedImg}</div></div>
-            <div class="kpi"><div class="kpi-lbl">📄 สรุปงาน (ไม่นับซ้ำ Pool)</div><div class="kpi-val">~${r.estimatedA4Pages.toLocaleString()} หน้า A4</div><div class="kpi-lbl">~${CatnipEngine.formatTokens(r.estimatedTokens)} tokens จริง</div></div>
-            <div class="kpi"><div class="kpi-lbl">🤖 AGY Pool & Android Studio</div><div class="kpi-val">AGY ${r.agyGooglePct}%</div><div class="kpi-lbl">Studio API ${r.androidStudioCalls} ครั้ง • Claude ${r.plan.hasClaude ? r.agyClaudePct + '%' : 'ล็อก'}</div></div>
+            <div class="kpi"><div class="kpi-lbl">🎨 เจนภาพ (เฉพาะ Pool ที่เลือก)</div><div class="kpi-val">~${r.totalImages} ภาพ</div><div class="kpi-lbl">Whisk ${r.whiskImg} + Gemini ${r.gemBalancedImg}</div></div>
+            <div class="kpi"><div class="kpi-lbl">📄 สรุปงาน (เฉพาะ Pool ที่เลือก)</div><div class="kpi-val">~${r.estimatedA4Pages.toLocaleString()} หน้า A4</div><div class="kpi-lbl">~${CatnipEngine.formatTokens(r.estimatedTokens)} tokens จริง</div></div>
+            <div class="kpi"><div class="kpi-lbl">🤖 AGY & Studio API</div><div class="kpi-val">AGY ${r.agyGooglePct}%</div><div class="kpi-lbl">Studio API ${r.androidStudioCalls} ครั้ง • Claude ${r.plan.hasClaude ? r.agyClaudePct + '%' : 'ล็อก'}</div></div>
           </div>
 
           ${r.unusedQuotas.length ? `
             <div class="card amber">
-              <div style="font-weight:800;font-size:13px;color:var(--amber)">🎁 Pool แยกอิสระที่ยังไม่เคยแตะ (${r.unusedQuotas.length} Pool • 100%)</div>
+              <div style="font-weight:800;font-size:13px;color:var(--amber)">🎁 Pool ที่เลือกไว้แต่ยังไม่เคยแตะ (${r.unusedQuotas.length} Pool • 100%)</div>
               ${r.unusedQuotas.map((u) => `<div style="font-size:11px;margin-top:4px">• <b>${u.titleTh}</b> (${u.remainingLabel}) — รีเซ็ตใน ${u.resetHint}</div>`).join('')}
             </div>` : ''}
 
@@ -1195,6 +1307,15 @@
             window.open('https://one.google.com/ai/credits', '_blank');
           }
         };
+        document.getElementById('btn-home-screensaver').onclick = () => {
+          if (isElectron && window.catnipDesktop.launchScreensaver) {
+            window.catnipDesktop.launchScreensaver(buildScreensaverSnapshot(r));
+          }
+        };
+        document.getElementById('btn-home-pick-pools').onclick = () => {
+          activeTab = 'SYNC';
+          render();
+        };
         const restoreBannerBtn = document.getElementById('mood-restore-banner');
         if (restoreBannerBtn) restoreBannerBtn.onclick = () => setDemoMode('current');
         document.getElementById('mood-current').onclick = () => setDemoMode('current');
@@ -1210,7 +1331,61 @@
         const planOpts = Object.values(CatnipEngine.PLANS).map((p) =>
           `<option value="${p.id}" ${state.planId === p.id ? 'selected' : ''}>${p.titleTh} (${p.priceHint})</option>`
         ).join('');
+        const poolCheckboxes = (state.pools || []).map((p) => {
+          const checked = CatnipEngine.isPoolEnabled(state, p.poolId);
+          const shortTitle = p.titleTh.split('(')[0].trim();
+          return `
+            <label class="toggle-row" style="margin-top:5px;padding:6px 10px;">
+              <div>
+                <div style="font-size:11.5px;font-weight:700;color:${checked ? '#f1f5f9' : '#64748b'}">${shortTitle}${p.locked ? ' 🔒' : ''}</div>
+                <div style="font-size:9.5px;color:var(--muted)">${p.windowLabel}${CatnipEngine.hasSecondary(p) ? ' + ' + p.secondaryWindowLabel : ''}</div>
+              </div>
+              <input type="checkbox" class="chk-pool-select" data-pool-id="${p.poolId}" ${checked ? 'checked' : ''} />
+            </label>
+          `;
+        }).join('');
         body.innerHTML = `
+          <div class="card" style="border-color:rgba(167,139,250,0.6)">
+            <div style="font-weight:800;font-size:13px;color:#c4b5fd;margin-bottom:4px">✅ เลือก Pool ที่ใช้จริง (แสดงและคำนวณเฉพาะที่ติ๊ก)</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-bottom:8px">
+              ติ๊กเลือกเฉพาะระบบที่คุณใช้ประจำ — ระบบที่ไม่ได้ติ๊กจะถูกซ่อนจากแท็บ และไม่เอามาคิดรวมใน % แมวเมา / หน้าจอล็อก / Screen Saver!
+            </div>
+            <div class="btn-row" style="margin-bottom:6px">
+              <button class="btn-sm mint" id="btn-preset-core3">🎯 ยอดนิยม (Gemini + AGY + Flow)</button>
+              <button class="btn-sm" id="btn-preset-all">☑️ เลือกทั้งหมด</button>
+            </div>
+            ${poolCheckboxes}
+          </div>
+          <div class="card" style="border-color:rgba(34,211,238,0.55)">
+            <div style="font-weight:800;font-size:13px;color:var(--cyan);margin-bottom:6px">🔒 หน้าจอล็อก & โหมดพักหน้าจอแมวเมา (Screen Saver)</div>
+            <label class="toggle-row" style="margin-top:0">
+              <div>
+                <div style="font-size:12px;font-weight:700">🖥️ โหมดพักหน้าจอแมวเมาอัตโนมัติ (นาฬิกานับถอยหลังรีเซ็ต!)</div>
+                <div style="font-size:10px;color:var(--muted)">เปิดจอพักพร้อมนาฬิกานับถอยหลังตัวใหญ่เมื่อไม่ได้จับเมาส์/คีย์บอร์ด</div>
+              </div>
+              <input type="checkbox" id="chk-screensaver-sync" ${state.screensaverEnabled ? 'checked' : ''} />
+            </label>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+              <span style="font-size:11px;color:var(--muted)">เปิดพักหน้าจอเมื่อว่างครบ:</span>
+              <select id="sel-ss-mins" style="width:130px;padding:4px 8px;">
+                <option value="1" ${state.screensaverIdleMinutes === 1 ? 'selected' : ''}>1 นาที</option>
+                <option value="3" ${state.screensaverIdleMinutes === 3 ? 'selected' : ''}>3 นาที (แนะนำ)</option>
+                <option value="5" ${state.screensaverIdleMinutes === 5 ? 'selected' : ''}>5 นาที</option>
+                <option value="10" ${state.screensaverIdleMinutes === 10 ? 'selected' : ''}>10 นาที</option>
+              </select>
+            </div>
+            <label class="toggle-row">
+              <div>
+                <div style="font-size:12px;font-weight:700">🔔 แจ้งเตือนบนหน้าจอล็อก Windows (Lock-Screen Alert)</div>
+                <div style="font-size:10px;color:var(--muted)">เด้งเตือนทันทีเมื่อโควต้า &lt; 20% (เอื้อๆๆๆ) หรือรีเซ็ตเต็ม 100%</div>
+              </div>
+              <input type="checkbox" id="chk-lockalerts-sync" ${state.lockAlertsEnabled ? 'checked' : ''} />
+            </label>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn-sm mint" id="btn-launch-ss-now">🖥️ เปิดพักหน้าจอเดี๋ยวนี้</button>
+              <button class="btn-sm" id="btn-test-lock-alert" style="border-color:var(--cyan);color:var(--cyan)">🔔 ทดสอบแจ้งเตือนหน้าจอล็อก</button>
+            </div>
+          </div>
           <div class="card" style="border-color:rgba(52,245,181,0.55)">
             <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:6px">⚡ ซิงค์โควต้าจริงแบบ Realtime (Google Session + Local Log + API)</div>
             <div style="font-size:10.5px;color:var(--muted);margin-bottom:8px;line-height:1.4">
@@ -1295,6 +1470,31 @@
             window.catnipDesktop.openGoogleSyncWindow('https://one.google.com/ai/credits');
           } else {
             window.open('https://one.google.com/ai/credits', '_blank');
+          }
+        };
+        document.getElementById('btn-preset-core3').onclick = () => setPoolPreset('core3');
+        document.getElementById('btn-preset-all').onclick = () => setPoolPreset('all');
+        body.querySelectorAll('.chk-pool-select').forEach((chk) => {
+          chk.onchange = () => togglePoolEnabled(chk.dataset.poolId);
+        });
+        document.getElementById('chk-screensaver-sync').onchange = (e) =>
+          updateLockPrefs({ screensaverEnabled: Boolean(e.target.checked) });
+        document.getElementById('sel-ss-mins').onchange = (e) =>
+          updateLockPrefs({ screensaverIdleMinutes: parseInt(e.target.value, 10) || 3 });
+        document.getElementById('chk-lockalerts-sync').onchange = (e) =>
+          updateLockPrefs({ lockAlertsEnabled: Boolean(e.target.checked) });
+        document.getElementById('btn-launch-ss-now').onclick = () => {
+          if (isElectron && window.catnipDesktop.launchScreensaver) {
+            window.catnipDesktop.launchScreensaver(buildScreensaverSnapshot(r));
+          }
+        };
+        document.getElementById('btn-test-lock-alert').onclick = () => {
+          if (isElectron && window.catnipDesktop.sendLockAlert) {
+            window.catnipDesktop.sendLockAlert({
+              force: true,
+              title: `🐱 Catnip Quota Jar • เหลือ ${r.overallPct}%`,
+              body: `กำลังติดตาม ${r.activePools.length} Pool • ทดสอบแจ้งเตือนหน้าจอล็อก Windows สำเร็จ! 🌿🔒`
+            });
           }
         };
         document.getElementById('btn-sync-live-now').onclick = () => runLiveSync(true, true);
@@ -1490,6 +1690,16 @@
     if (isElectron && window.catnipDesktop.onSkipTaskbarChanged) {
       window.catnipDesktop.onSkipTaskbarChanged((val) => {
         state.skipTaskbar = Boolean(val);
+        saveState();
+        render();
+      });
+    }
+    if (isElectron && window.catnipDesktop.onLockPrefsChanged) {
+      window.catnipDesktop.onLockPrefsChanged((lp) => {
+        if (!lp) return;
+        if (typeof lp.lockAlertsEnabled === 'boolean') state.lockAlertsEnabled = lp.lockAlertsEnabled;
+        if (typeof lp.screensaverEnabled === 'boolean') state.screensaverEnabled = lp.screensaverEnabled;
+        if (typeof lp.screensaverIdleMinutes === 'number') state.screensaverIdleMinutes = lp.screensaverIdleMinutes;
         saveState();
         render();
       });

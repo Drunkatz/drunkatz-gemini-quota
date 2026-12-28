@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -43,6 +45,8 @@ fun AccountSyncScreen(
     state: QuotaDashboardState,
     onPickDeviceGoogleAccount: () -> Unit,
     onSelectPlanTier: (GooglePlanTier) -> Unit,
+    onTogglePoolEnabled: (String) -> Unit,
+    onSelectPoolPreset: (Boolean) -> Unit,
     onImportUsageText: (String) -> String,
     onSaveGeminiApiKey: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
@@ -118,6 +122,81 @@ fun AccountSyncScreen(
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text("🔄 ซิงค์สด", color = CatnipColors.CatnipCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 0.5 Active Pool Checkboxes (Show & Compute ONLY Checked Pools!)
+        item {
+            SectionCard(title = "✅ เลือก Pool ที่ใช้จริง (แสดง & คำนวณเฉพาะที่ติ๊ก)") {
+                Text(
+                    text = "ติ๊กเลือกเฉพาะบริการที่คุณใช้ประจำ (เช่น Gemini + AGY + Flow) ที่ไม่ได้ติ๊กจะซ่อนไว้และไม่เอามาคิดรวมใน % แมวเมา / Widget / หน้าจอล็อก",
+                    color = CatnipColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { onSelectPoolPreset(true) },
+                        modifier = Modifier.weight(1.3f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CatnipColors.CatnipViolet,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("🎯 Gemini + AGY + Flow", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    OutlinedButton(
+                        onClick = { onSelectPoolPreset(false) },
+                        modifier = Modifier.weight(0.9f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("☑️ เลือกทั้งหมด", color = CatnipColors.CatnipMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.pools.forEach { pool ->
+                        val enabled = state.isPoolEnabled(pool.poolId)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (enabled) CatnipColors.BgCardElevated else Color(0xFF0E1526))
+                                .border(
+                                    1.dp,
+                                    if (enabled) CatnipColors.CatnipMint.copy(alpha = 0.45f) else Color.Transparent,
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onTogglePoolEnabled(pool.poolId) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = enabled,
+                                onCheckedChange = { onTogglePoolEnabled(pool.poolId) },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = CatnipColors.CatnipMint,
+                                    checkmarkColor = Color(0xFF042219),
+                                    uncheckedColor = CatnipColors.TextSecondary
+                                )
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = pool.titleTh.substringBefore("(").trim() + if (pool.isLockedOnCurrentPlan) " 🔒" else "",
+                                    color = if (enabled) CatnipColors.TextPrimary else CatnipColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = pool.windowType.shortLabelTh + if (pool.hasSecondaryWindow) " + ${pool.secondaryLabelTh}" else "",
+                                    color = CatnipColors.TextSecondary,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
                     }
                 }
             }

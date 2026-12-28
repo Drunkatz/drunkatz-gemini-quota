@@ -79,6 +79,11 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".notification.CatnipLockActionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <!-- Home Screen Widget 1x1 -->
         <receiver
             android:name=".widget.CatnipWidget1x1Provider"

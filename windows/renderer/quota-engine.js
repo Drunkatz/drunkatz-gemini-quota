@@ -403,16 +403,24 @@
     return `${Math.max(1, mins)} นาที`;
   }
 
+  function isPoolEnabled(state, poolId) {
+    const enabled = state && Array.isArray(state.enabledPoolIds) ? state.enabledPoolIds : null;
+    if (!enabled || enabled.length === 0) return true;
+    return enabled.includes(poolId);
+  }
+
   function analyze(state) {
     const plan = PLANS[state.planId] || PLANS.AI_PRO;
-    const pools = state.pools || buildPools(state.planId);
+    const allPools = state.pools || buildPools(state.planId);
+    const enabledPools = allPools.filter((x) => isPoolEnabled(state, x.poolId));
+    const pools = enabledPools.length ? enabledPools : allPools;
     const buckets = deriveBuckets(state.planId, pools);
     const activePools = pools.filter((x) => !x.locked && x.limitUnits > 0);
     const overallRatio = activePools.length ? activePools.reduce((s, x) => s + poolRatio(x), 0) / activePools.length : 0;
     const overallPct = Math.round(overallRatio * 100);
     const stage = moodStageFor(overallRatio);
 
-    const byPool = (id) => pools.find((x) => x.poolId === id);
+    const byPool = (id) => activePools.find((x) => x.poolId === id);
     const pGem = byPool(POOL_IDS.GEMINI_APP);
     const pAgyG = byPool(POOL_IDS.AGY_GEMINI);
     const pAgyC = byPool(POOL_IDS.AGY_CLAUDE);
@@ -423,8 +431,8 @@
     const pWhisk = byPool(POOL_IDS.WHISK);
 
     const gemCu = poolRemaining(pGem);
-    const geminiPct = Math.round(poolRatio(pGem) * 100);
-    const agyGooglePct = Math.round(poolRatio(pAgyG) * 100);
+    const geminiPct = pGem ? Math.round(poolRatio(pGem) * 100) : 0;
+    const agyGooglePct = pAgyG ? Math.round(poolRatio(pAgyG) * 100) : 0;
     const agyClaudePct = pAgyC && !pAgyC.locked ? Math.round(poolRatio(pAgyC) * 100) : 0;
     const flowCr = Math.floor(poolRemaining(pFlow));
     const nbCu = poolRemaining(pNb);
@@ -462,7 +470,7 @@
 
     const estimatedA4Pages = gemBalancedNeon * 16 + nblmBalancedChat * 12 + Math.min(3500, (aiStudioCalls + androidStudioCalls) * 5);
 
-    // ONLY truly untouched independent pools! Never falsely flags Carbon/Sonnet!
+    // ONLY truly untouched independent pools that the user enabled!
     const unusedQuotas = activePools
       .filter((x) => x.usedUnits <= 0.001 && (!hasSecondary(x) || (x.secondaryUsedUnits || 0) <= 0.001))
       .map((x) => ({
@@ -477,23 +485,25 @@
     if (unusedQuotas.length) {
       allocationTips.push({
         badge: 'Pool แยกว่าง 100%',
-        titleTh: `มี ${unusedQuotas.length} Pool แยกอิสระที่ยังไม่เคยแตะเลย!`,
+        titleTh: `มี ${unusedQuotas.length} Pool ที่เลือกไว้ยังไม่เคยแตะเลย!`,
         detailTh: `${unusedQuotas.slice(0, 3).map((u) => u.titleTh).join(', ')} — แยกจาก Pool หลัก รีบใช้ก่อนรีเซ็ต!`
       });
     }
-    if (whiskImg > 0 && geminiPct < 75) {
+    if (pWhisk && whiskImg > 0 && pGem && geminiPct < 75) {
       allocationTips.push({
         badge: 'เซฟ Pool Gemini',
         titleTh: 'โยกงานเจนภาพไป Whisk เพื่อไม่กิน Pool รวม Gemini App',
         detailTh: `Whisk เหลือเต็ม ${whiskImg} ภาพ (Pool แยก) ใช้ทำปกแทนจะไม่ลด compute ของแชต Neon และ Deep Research!`
       });
     }
-    allocationTips.push({
-      badge: 'คุมอัตราเผา Pool AGY',
-      titleTh: `AGY Google แชร์ Pool เดียวกัน (${agyGooglePct}%) — ใช้ Helium งานย่อย!`,
-      detailTh: `Neon/Carbon/Helium/Hydrogen ใช้ Pool เดียวกัน! สั่งงานย่อยด้วย Helium (เผาช้ากว่า Neon 4 เท่า / Carbon 9 เท่า) + โยนงาน IDE ไป Android Studio API (${androidStudioCalls} คำสั่งแยก Pool)!`
-    });
-    if (flowCr >= 30) {
+    if (pAgyG) {
+      allocationTips.push({
+        badge: 'คุมอัตราเผา Pool AGY',
+        titleTh: `AGY Google แชร์ Pool เดียวกัน (${agyGooglePct}%) — ใช้ Helium งานย่อย!`,
+        detailTh: `Neon/Carbon/Helium/Hydrogen ใช้ Pool เดียวกัน! สั่งงานย่อยด้วย Helium (เผาช้ากว่า Neon 4 เท่า / Carbon 9 เท่า)${pAs ? ` + โยนงาน IDE ไป Android Studio API (${androidStudioCalls} คำสั่งแยก Pool)` : ''}!`
+      });
+    }
+    if (pFlow && flowCr >= 30) {
       allocationTips.push({
         badge: 'ประหยัดเครดิต 3x',
         titleTh: `กระเป๋า Flow (${flowCr} cr): ดราฟต์ 360p ก่อนเรนเดอร์ 720p`,
@@ -502,34 +512,34 @@
     }
 
     const alternatives = [];
-    if (total10sVideos <= 2) {
+    if ((pFlow || pGem) && total10sVideos <= 2) {
       alternatives.push({ areaTh: 'เจนวิดีโอ 10 วิ (Flow+Gemini Pool ตึง)', reasonTh: `เหลือ ~${total10sVideos} คลิป 720p`, tools: ['Kling 2.1', 'Runway Gen-4', 'Hailuo / MiniMax', 'Seedance'], urgent: total10sVideos === 0 });
     }
-    if (totalImages <= 8) {
+    if ((pWhisk || pGem) && totalImages <= 8) {
       alternatives.push({ areaTh: 'เจนภาพ (Whisk+Gemini Pool เหลือน้อย)', reasonTh: `เหลือ ~${totalImages} ภาพ`, tools: ['Midjourney v7', 'Flux Schnell/Pro', 'Ideogram'], urgent: totalImages === 0 });
     }
-    if (agyGooglePct < 25 || !plan.hasClaude || agyClaudePct < 20) {
-      alternatives.push({ areaTh: 'งานโค้ด & Agent (Pool AGY ตึง/Claude ล็อก)', reasonTh: `AGY Google Pool ${agyGooglePct}% • Claude ${plan.hasClaude ? agyClaudePct + '%' : 'ล็อก'}`, tools: ['Claude.ai / Claude Code', 'ChatGPT / Codex', 'DeepSeek V3/R1', 'Cursor'], urgent: agyGooglePct < 15 });
+    if ((pAgyG && agyGooglePct < 25) || (pAgyC && (!plan.hasClaude || agyClaudePct < 20))) {
+      alternatives.push({ areaTh: 'งานโค้ด & Agent (Pool AGY ตึง/Claude ล็อก)', reasonTh: `AGY Google Pool ${agyGooglePct}% • Claude ${plan.hasClaude ? agyClaudePct + '%' : 'ล็อก'}`, tools: ['Claude.ai / Claude Code', 'ChatGPT / Codex', 'DeepSeek V3/R1', 'Cursor'], urgent: Boolean(pAgyG && agyGooglePct < 15) });
     }
     if (!alternatives.length) {
-      alternatives.push({ areaTh: 'ยังไม่ต้องหนีไปค่ายอื่นเหมียว! 🌿', reasonTh: `เฉลี่ยทุก Pool ยังเหลือ ${overallPct}% (~${formatTokens(estimatedTokens)} tokens)`, tools: ['สำรองวิดีโอ: Kling/Runway', 'สำรองโค้ด: Claude.ai/DeepSeek'], urgent: false });
+      alternatives.push({ areaTh: 'ยังไม่ต้องหนีไปค่ายอื่นเหมียว! 🌿', reasonTh: `เฉลี่ย ${activePools.length} Pool ที่เลือกยังเหลือ ${overallPct}% (~${formatTokens(estimatedTokens)} tokens)`, tools: ['สำรองวิดีโอ: Kling/Runway', 'สำรองโค้ด: Claude.ai/DeepSeek'], urgent: false });
     }
 
     const moods = {
       OVERFLOWING: {
         title: 'เมาแคทนิปล้นขวดแล้วเหมียว!! 🌿🤪✨',
         bubble: 'เมาล้นขวดแล้วเหมียว!! 🌿🤪',
-        msg: `โควต้าเต็มล้นทุก Pool (${overallPct}%) แบ่งทำคลิป 10 วิ ~${total10sVideos} คลิป • สรุปงาน ~${estimatedA4Pages.toLocaleString()} หน้า A4 • ~${formatTokens(estimatedTokens)} tokens!`
+        msg: `โควต้าเต็มล้นทุก Pool ที่เลือก (${overallPct}%) แบ่งทำคลิป 10 วิ ~${total10sVideos} คลิป • สรุปงาน ~${estimatedA4Pages.toLocaleString()} หน้า A4 • ~${formatTokens(estimatedTokens)} tokens!`
       },
       CHILL: {
         title: 'เหมียวกำลังเคลิ้มกำลังดี 😸🌿',
         bubble: 'เคลิ้มกำลังดี~ ปั่นงานต่อ! 😸',
-        msg: `Pool เฉลี่ยเหลือ ${overallPct}% (AGY Google ${agyGooglePct}% • Gemini ${geminiPct}% • ~${formatTokens(estimatedTokens)} tokens) กระจายข้าม Pool แยกให้คุ้มแพ็ก ${plan.badgeShort}!`
+        msg: `เฉลี่ย ${activePools.length} Pool ที่เลือกเหลือ ${overallPct}% (~${formatTokens(estimatedTokens)} tokens) กระจายใช้งานให้คุ้มแพ็ก ${plan.badgeShort}!`
       },
       WITHDRAWAL: {
         title: 'ของเริ่มขาด!! มือสั่นแล้วเจ้านาย 😿💦',
         bubble: 'ของเริ่มขาด! มือสั่นแล้ว! 😿💦',
-        msg: `Pool รวมเหลือแค่ ${overallPct}% แคทนิปจะแห้งก้นขวดแล้ว! รีบโยกงานไป Pool แยกหรือสลับไป AI ค่ายอื่นช่วยก่อนรอรีเซ็ต!`
+        msg: `Pool ที่เลือกเหลือแค่ ${overallPct}% แคทนิปจะแห้งก้นขวดแล้ว! รีบวางแผนงานหรือสลับไป AI ค่ายอื่นช่วยก่อนรอรีเซ็ต!`
       },
       KO_EMPTY: {
         title: 'ของขาด! แมวไม่ไหวแล้ว catnip หมด... เอื้อๆๆๆ 😵💀',
@@ -540,7 +550,7 @@
 
     const mood = moods[stage];
     return {
-      plan, pools, buckets, overallRatio, overallPct,
+      plan, pools, allPools, activePools, buckets, overallRatio, overallPct,
       utilizationPct: Math.max(0, Math.min(100, 100 - overallPct)),
       stage, moodTitle: mood.title, moodBubble: mood.bubble, moodMsg: mood.msg,
       shouldSwitch: overallPct < 20 || alternatives.some((a) => a.urgent),
@@ -832,7 +842,7 @@
   }
 
   return {
-    PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction,
+    PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction, isPoolEnabled,
     hasSecondary, primaryRemaining, primaryRatio, secondaryRemaining, secondaryRatio, isSecondaryBottleneck,
     applyAutoWindowResets, setPoolWindowsPercent, resetAllPoolsToFull,
     poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, formatElapsedThai, parseResetDurationMs,

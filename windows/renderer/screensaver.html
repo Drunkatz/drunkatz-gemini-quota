@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>Catnip Quota Jar — โหมดพักหน้าจอแมวเมา & นาฬิกานับถอยหลังรีเซ็ตโควต้า</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans Thai', system-ui, sans-serif; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #111d38 0%, #070b16 65%, #03050b 100%);
+      color: #f1f5f9; user-select: none; cursor: none;
+    }
+    #stars { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #stage {
+      position: fixed;
+      width: 660px; max-width: 94vw;
+      padding: 24px 28px;
+      border-radius: 30px;
+      background: rgba(11, 18, 35, 0.88);
+      border: 1.5px solid rgba(52, 245, 181, 0.52);
+      box-shadow: 0 24px 74px rgba(0, 0, 0, 0.76), 0 0 44px rgba(52, 245, 181, 0.16);
+      backdrop-filter: blur(12px);
+      text-align: center;
+      will-change: transform;
+    }
+    .top-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; color: #94a3b8; font-weight: 700; margin-bottom: 10px;
+    }
+    .countdown-card {
+      background: linear-gradient(135deg, rgba(20, 34, 64, 0.92), rgba(10, 20, 40, 0.95));
+      border: 1.5px solid rgba(34, 211, 238, 0.55);
+      border-radius: 22px;
+      padding: 14px 18px 16px;
+      margin-bottom: 14px;
+    }
+    .countdown-eyebrow {
+      font-size: 13px; font-weight: 800; color: #22d3ee; letter-spacing: 0.3px;
+    }
+    .countdown-big {
+      font-size: 66px; font-weight: 900; letter-spacing: 3px; line-height: 1.05;
+      margin-top: 4px;
+      background: linear-gradient(90deg, #34f5b5, #22d3ee, #c4b5fd);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-variant-numeric: tabular-nums;
+    }
+    .countdown-sub {
+      font-size: 14px; font-weight: 700; color: #e2e8f0; margin-top: 4px;
+    }
+    .pool-chips {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px;
+    }
+    .pool-chip {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px; font-weight: 700; color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    .pool-chip strong { color: #34f5b5; }
+    .hero-row {
+      display: flex; align-items: center; justify-content: center; gap: 22px;
+      margin: 10px 0 12px;
+    }
+    #ss-canvas { width: 172px; height: 172px; flex-shrink: 0; }
+    .pct-block { text-align: left; }
+    .speech-bubble {
+      display: inline-block; margin-bottom: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(9, 14, 26, 0.92);
+      border: 1.5px solid #34f5b5;
+      font-size: 13.5px; font-weight: 800;
+    }
+    .pct-big { font-size: 56px; font-weight: 900; line-height: 1; color: #34f5b5; }
+    .plan-pill {
+      display: inline-block; margin-top: 6px; padding: 3px 11px; border-radius: 999px;
+      background: rgba(52, 245, 181, 0.14); border: 1px solid rgba(52, 245, 181, 0.5);
+      color: #34f5b5; font-size: 11.5px; font-weight: 800;
+    }
+    .sync-line { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .kpi-box {
+      background: rgba(25, 37, 64, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 14px; padding: 8px 10px;
+    }
+    .kpi-lbl { font-size: 10.5px; color: #94a3b8; }
+    .kpi-val { font-size: 14px; font-weight: 800; color: #f8fafc; margin-top: 2px; }
+    .footer-hint {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; color: rgba(148, 163, 184, 0.78);
+      background: rgba(9, 14, 26, 0.7); padding: 6px 16px; border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stars"></canvas>
+  <div id="stage">
+    <div class="top-meta">
+      <span id="ss-now-clock">🕒 00:00:00</span>
+      <span id="ss-now-date">Catnip Quota Jar Screen Saver</span>
+    </div>
+
+    <!-- GIANT LIVE COUNTDOWN TO FULL QUOTA REFILL -->
+    <div class="countdown-card">
+      <div id="cd-eyebrow" class="countdown-eyebrow">⏳ อีกกี่ชั่วโมง/นาที โควต้าที่สนใจจะกลับมาเต็ม 100%</div>
+      <div id="cd-clock" class="countdown-big">00:00:00</div>
+      <div id="cd-sub" class="countdown-sub">กำลังคำนวณรอบรีเซ็ต...</div>
+      <div id="cd-pool-chips" class="pool-chips"></div>
+    </div>
+
+    <div class="hero-row">
+      <canvas id="ss-canvas"></canvas>
+      <div class="pct-block">
+        <div id="ss-speech" class="speech-bubble">เหมียวกำลังเฝ้าโควต้าให้เจ้านาย~ 😸🌿</div>
+        <div id="ss-pct" class="pct-big">76%</div>
+        <div id="ss-plan" class="plan-pill">AI PRO • SHARED POOL</div>
+        <div id="ss-sync" class="sync-line">🟢 LIVE Sync</div>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-box"><div class="kpi-lbl">🎬 คลิป 10 วิ</div><div id="k-vid" class="kpi-val">-</div></div>
+      <div class="kpi-box"><div class="kpi-lbl">🎨 เจนภาพ</div><div id="k-img" class="kpi-val">-</div></div>
+      <div class="kpi-box"><div class="kpi-lbl">📄 สรุปงาน A4</div><div id="k-a4" class="kpi-val">-</div></div>
+    </div>
+  </div>
+  <div class="footer-hint">🐱 โหมดพักหน้าจอ Catnip Quota Jar • ขยับเมาส์ คลิก หรือกดปุ่มใดก็ได้เพื่อกลับหน้าทำงาน</div>
+
+  <script src="quota-engine.js"></script>
+  <script src="catnip-canvas.js"></script>
+  <script>
+    const openedAt = Date.now();
+    let startMouse = null;
+    let dismissed = false;
+
+    function dismiss() {
+      if (dismissed || Date.now() - openedAt < 700) return;
+      dismissed = true;
+      if (window.catnipDesktop && window.catnipDesktop.dismissScreensaver) {
+        window.catnipDesktop.dismissScreensaver();
+      } else {
+        window.close();
+      }
+    }
+
+    window.addEventListener('keydown', dismiss);
+    window.addEventListener('mousedown', dismiss);
+    window.addEventListener('mousemove', (e) => {
+      if (Date.now() - openedAt < 700) return;
+      if (!startMouse) {
+        startMouse = { x: e.screenX, y: e.screenY };
+        return;
+      }
+      if (Math.hypot(e.screenX - startMouse.x, e.screenY - startMouse.y) > 16) {
+        dismiss();
+      }
+    });
+
+    let snap = {
+      ratio: 0.72,
+      pct: 72,
+      stage: 'CHILL',
+      bubble: 'เคลิ้มกำลังดี~ ปั่นงานต่อ! 😸',
+      planBadge: 'AI PRO',
+      videos: 25,
+      images: 110,
+      a4: '6,400',
+      syncLabel: 'Catnip Quota Jar',
+      trackedPools: [] // [{ name, pct, resetAt, windowLabel, isFull }]
+    };
+
+    function formatCountdownHMS(ms) {
+      if (ms <= 0) return { clock: '00:00:00', thai: 'พร้อมรีเซ็ตเต็ม 100% แล้ว!! 🎉' };
+      const totalSec = Math.floor(ms / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hrs = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      if (days > 0) {
+        return {
+          clock: `${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}`,
+          thai: `อีก ${days} วัน ${hrs} ชม. ${mins} นาที ${secs} วิ`
+        };
+      }
+      return {
+        clock: `${pad(hrs)}:${pad(mins)}:${pad(secs)}`,
+        thai: hrs > 0 ? `อีก ${hrs} ชม. ${mins} นาที ${secs} วิ` : `อีก ${mins} นาที ${secs} วิ`
+      };
+    }
+
+    function shortCountdown(ms) {
+      if (ms <= 0) return 'เต็มแล้ว!';
+      const mins = Math.floor(ms / 60000);
+      const hrs = Math.floor(mins / 60);
+      const days = Math.floor(hrs / 24);
+      if (days > 0) return `${days}วัน ${hrs % 24}ชม.`;
+      if (hrs > 0) return `${hrs}ชม. ${mins % 60}น.`;
+      return `${Math.max(1, mins)}น.`;
+    }
+
+    function renderCountdown(now) {
+      const list = Array.isArray(snap.trackedPools) ? snap.trackedPools : [];
+      const needRefill = list.filter((p) => p.pct < 99.5 && p.resetAt > now);
+      const sorted = (needRefill.length ? needRefill : list.filter((p) => p.resetAt > now))
+        .slice()
+        .sort((a, b) => a.resetAt - b.resetAt);
+
+      const nextPool = sorted[0];
+      if (!nextPool) {
+        document.getElementById('cd-eyebrow').textContent = '🌿 โควต้าใน Pool ที่คุณเลือกเต็ม 100% ครบแล้ว!';
+        document.getElementById('cd-clock').textContent = '100% FULL';
+        document.getElementById('cd-sub').textContent = 'พร้อมลุยงานต่อได้เต็มสูบเลยเจ้านาย! 🐱✨';
+      } else {
+        const diff = nextPool.resetAt - now;
+        const fmt = formatCountdownHMS(diff);
+        document.getElementById('cd-eyebrow').textContent =
+          needRefill.length
+            ? `⏳ นับถอยหลังกลับมาเต็ม 100% • ${nextPool.name} (${nextPool.windowLabel})`
+            : `✅ ทุก Pool ที่เลือกเต็ม 100% • รอบถัดไป: ${nextPool.name}`;
+        document.getElementById('cd-clock').textContent = fmt.clock;
+        document.getElementById('cd-sub').textContent =
+          `${fmt.thai} (${nextPool.name} ตอนนี้เหลือ ${nextPool.pct}%)`;
+      }
+
+      const chipsEl = document.getElementById('cd-pool-chips');
+      chipsEl.innerHTML = list.slice(0, 6).map((p) => {
+        const remTxt = p.pct >= 99.5 ? 'เต็ม 100%' : `รีเซ็ต ${shortCountdown(p.resetAt - now)}`;
+        return `<span class="pool-chip">${p.name}: <strong>${p.pct}%</strong> • ${remTxt}</span>`;
+      }).join('');
+    }
+
+    function applySnapshot(s) {
+      if (!s) return;
+      snap = { ...snap, ...s };
+      const col = CatnipCanvas.ratioColor(snap.ratio);
+      document.getElementById('stage').style.borderColor = col + '99';
+      const sp = document.getElementById('ss-speech');
+      sp.textContent = snap.bubble;
+      sp.style.borderColor = col;
+      sp.style.color = snap.stage === 'KO_EMPTY' ? '#ff5e7e' : '#f1f5f9';
+      const pctEl = document.getElementById('ss-pct');
+      pctEl.textContent = `${snap.pct}%`;
+      pctEl.style.color = col;
+      document.getElementById('ss-plan').textContent = `${snap.planBadge} • ${snap.trackedPools.length || 'ทุก'} Pool ที่เลือก`;
+      document.getElementById('ss-sync').textContent = snap.syncLabel;
+      document.getElementById('k-vid').textContent = `~${snap.videos} คลิป`;
+      document.getElementById('k-img').textContent = `~${snap.images} ภาพ`;
+      document.getElementById('k-a4').textContent = `~${snap.a4}`;
+      renderCountdown(Date.now());
+    }
+
+    if (window.catnipDesktop && window.catnipDesktop.onScreensaverData) {
+      window.catnipDesktop.onScreensaverData((data) => applySnapshot(data));
+    }
+
+    async function hydrateFromStore() {
+      try {
+        if (window.catnipDesktop && window.catnipDesktop.loadState) {
+          const raw = await window.catnipDesktop.loadState();
+          if (raw) {
+            const st = JSON.parse(raw);
+            if (st && Array.isArray(st.pools)) {
+              CatnipEngine.applyAutoWindowResets(st);
+              const r = CatnipEngine.analyze(st);
+              const tracked = r.activePools.map((p) => ({
+                name: p.titleTh.split('(')[0].trim().replace(/^Pool รวม\s*/i, ''),
+                pct: Math.round(CatnipEngine.poolRatio(p) * 100),
+                resetAt: p.resetAt || Date.now(),
+                windowLabel: p.windowLabel || 'รอบหลัก'
+              }));
+              applySnapshot({
+                ratio: r.overallRatio,
+                pct: r.overallPct,
+                stage: r.stage,
+                bubble: r.moodBubble,
+                planBadge: r.plan.badgeShort,
+                videos: r.total10sVideos,
+                images: r.totalImages,
+                a4: r.estimatedA4Pages.toLocaleString(),
+                syncLabel: `${st.syncSource || 'Catnip Live'} • ${CatnipEngine.formatElapsedThai(st.lastSyncedAt)}`,
+                trackedPools: tracked
+              });
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Starfield background + smooth burn-in-safe drifting stage
+    const starCanvas = document.getElementById('stars');
+    const sctx = starCanvas.getContext('2d');
+    const stars = Array.from({ length: 75 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.7 + Math.random() * 1.8,
+      p: Math.random() * Math.PI * 2
+    }));
+
+    function resizeStars() {
+      starCanvas.width = window.innerWidth;
+      starCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeStars);
+    resizeStars();
+
+    function updateClockAndCountdown() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('ss-now-clock').textContent = `🕒 ${hh}:${mm}:${ss}`;
+      document.getElementById('ss-now-date').textContent = now.toLocaleDateString('th-TH', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+      renderCountdown(now.getTime());
+    }
+    updateClockAndCountdown();
+    setInterval(updateClockAndCountdown, 1000);
+
+    const stageEl = document.getElementById('stage');
+    const catCanvas = document.getElementById('ss-canvas');
+
+    function animate(now) {
+      sctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+      for (const st of stars) {
+        const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now / 1200 + st.p));
+        sctx.fillStyle = `rgba(167, 243, 208, ${a.toFixed(2)})`;
+        sctx.beginPath();
+        sctx.arc(st.x * starCanvas.width, st.y * starCanvas.height, st.r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+
+      const maxX = Math.max(20, (window.innerWidth - stageEl.offsetWidth) * 0.36);
+      const maxY = Math.max(20, (window.innerHeight - stageEl.offsetHeight) * 0.32);
+      const cx = (window.innerWidth - stageEl.offsetWidth) / 2 + Math.sin(now / 9500) * maxX;
+      const cy = (window.innerHeight - stageEl.offsetHeight) / 2 + Math.cos(now / 12500) * maxY;
+      stageEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+
+      CatnipCanvas.drawCatnipCat(catCanvas, snap.ratio, now, false);
+      requestAnimationFrame(animate);
+    }
+
+    hydrateFromStore();
+    applySnapshot(snap);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

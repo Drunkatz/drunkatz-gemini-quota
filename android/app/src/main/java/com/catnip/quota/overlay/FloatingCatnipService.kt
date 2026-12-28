@@ -178,7 +178,7 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
                 val bodyText = "คงเหลือ ${st.overallRemainingPercent}% • รีเซ็ต $nextReset • อัปเดต $elapsed"
                 if (bodyText != lastText) {
                     lastText = bodyText
-                    updateNotificationText(st.overallRemainingPercent, bodyText)
+                    updateNotificationForState(st)
                 }
             }
         }
@@ -233,43 +233,30 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
         startActivity(intent)
     }
 
-    private fun buildNotification(pct: Int, subtitle: String): Notification {
-        val openAppIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+    private fun buildNotification(state: QuotaDashboardState): Notification {
         val stopIntent = PendingIntent.getService(
             this,
             1,
             Intent(this, FloatingCatnipService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_catnip_launcher)
-            .setContentTitle("Catnip Quota Jar • เหลือ $pct% 🌿")
-            .setContentText(subtitle)
-            .setContentIntent(openAppIntent)
-            .addAction(0, "ปิด Float", stopIntent)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .build()
+        return com.catnip.quota.notification.CatnipLockNotificationManager.buildRichQuotaNotification(
+            context = this,
+            state = state,
+            channelId = CHANNEL_ID,
+            extraStopFloatPendingIntent = stopIntent
+        )
     }
 
-    private fun updateNotificationText(pct: Int, subtitle: String) {
+    private fun updateNotificationForState(state: QuotaDashboardState) {
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.notify(NOTIFICATION_ID, buildNotification(pct, subtitle))
+            nm.notify(NOTIFICATION_ID, buildNotification(state))
         } catch (_: Exception) {}
     }
 
     private fun startForegroundSafe() {
-        val st = repository.state.value
-        val notification = buildNotification(
-            st.overallRemainingPercent,
-            "แตะไมค์บนแมวเมาเพื่อคุยทันที หรือแตะแมวเพื่อดูโถโควต้า Google AI"
-        )
+        val notification = buildNotification(repository.state.value)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -289,6 +276,8 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = getString(R.string.overlay_channel_desc)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(false)
         }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)

@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.7.0) 🐱🌿⚡
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync + Shared Pool 2 ชั้น (5 ชม./รายวัน ควบคู่ รายสัปดาห์/รายเดือน) — Android APK (Widget 1×1 / 2×2 / 3×3 + Float) & Windows Desktop Installer (ย่อเก็บ System Tray ไม่รก Taskbar)**
+# Catnip Quota Jar (v1.8.0) 🐱🌿🔒
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync + เลือกเฉพาะ Pool ที่ใช้จริง + หน้าจอล็อก & โหมดพักหน้าจอนับถอยหลัง — Android APK & Windows Desktop Installer**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,16 +10,28 @@
   <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.7.0 — Realtime Live Quota Sync Android + Windows ⚡✨)
-- 📱 **Android APK (`v1.7.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.7.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/10j816Xfavg4EIHF_lsKgSNiBwCMN5CwJ/view)
-- 💻 **Windows Desktop Installer (`v1.7.0 .exe`, 81 MB — Live Google Session + Local Telemetry + System Tray)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1TuVY9687UT1bkdx5bS809kKHAIYmoupI/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
+## ดาวน์โหลดทันที (v1.8.0 — Lock Screen + Screen Saver Countdown + เลือก Pool ที่ใช้จริง 🔒⏳✨)
+- 📱 **Android APK (`v1.8.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1iP49Cmb2P1yg4JIbyHh138-OGZw5NEYp/view)
+- 💻 **Windows Desktop Installer (`v1.8.0 .exe`, 81 MB — Screen Saver นับถอยหลัง + แจ้งเตือนหน้าจอล็อก + System Tray)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1Aimak3HEWu5c2RTn7WrXRfWJV9Y7RqcN/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
 - 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
-- 🏷️ **หน้า Release Notes**: [v1.7.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.7.0)
+- 🏷️ **หน้า Release Notes**: [v1.8.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.0)
 
 ---
+
+## มีอะไรใหม่ใน v1.8.0 (Lock Screen + Screen Saver Countdown + เลือก Pool ที่ใช้จริง!)
+- ✅ **ติ๊กเลือก Pool ที่ใช้จริง (แสดงและคำนวณเฉพาะที่เลือก — ทั้ง Android & Windows!)**:
+  - ติ๊กเลือกเฉพาะบริการที่คุณใช้ประจำได้อิสระ พร้อมปุ่มลัด **`🎯 ยอดนิยม (Gemini + AGY + Flow)`** และ **`☑️ เลือกทั้งหมด`**
+  - ระบบที่ไม่ได้ติ๊กจะถูกซ่อนออกจากแท็บ และ **ไม่เอามาคำนวณรวม** ใน `%` แมวเมา, คลิป/ภาพ/A4, โควต้าที่ยังไม่ใช้, Widget, หน้าจอล็อก และ Screen Saver!
+- 🔒 **Android Lock Screen Widget + Rich Lock-Screen Notification (`VISIBILITY_PUBLIC`)**:
+  - เปิด `android:widgetCategory="home_screen|keyguard"` ครบทั้ง 3 ขนาด (`1×1 / 2×2 / 3×3`) ให้มือถือที่รองรับ (Samsung One UI / LockStar, Android 15+) ปัก Widget บนหน้าจอล็อกได้ทันที
+  - เพิ่มการ์ดแจ้งเตือนค้างบนหน้าจอล็อก (`VISIBILITY_PUBLIC`) โชว์รูปแมวเมาถือโถ + `%` + คลิป 10 วิ / ภาพ / AGY / เวลารีเซ็ต + ปุ่ม **`🔄 ซิงค์สด`** & **`🎤 คุยไมค์`** ทำงานได้แม้ปิด Float! (เปิด/ปิดได้จากหน้าหลัก)
+- 🖥️ **Windows โหมดพักหน้าจอแมวเมา (Fullscreen Idle Screen Saver + นาฬิกานับถอยหลังตัวใหญ่!)**:
+  - เมื่อไม่ได้จับเมาส์/คีย์บอร์ดครบเวลาที่ตั้ง (`1 / 3 / 5 / 10 นาที`) หรือกด **`🖥️ เปิดพักหน้าจอเดี๋ยวนี้`** จะเปิดจอพักเต็มจอดริฟต์กันจอเบิร์น พร้อม **นาฬิกานับถอยหลังตัวใหญ่ (`HH:MM:SS` เดินสดทุกวินาที)** บอกชัดว่าอีกกี่ชั่วโมง/นาที โควต้าใน Pool ที่คุณเลือกจะกลับมาเต็ม `100%` อีกครั้ง!
+- 🔔 **Windows Lock-Screen Toast Alerts**:
+  - เด้งแจ้งเตือนขึ้นหน้าจอล็อก Windows อัตโนมัติเมื่อโควต้าลดต่ำกว่า `20%` (ของขาด เอื้อๆๆๆ) หรือเมื่อรีเซ็ตกลับมาเต็ม `≥ 85%` พร้อมปุ่มทดสอบแจ้งเตือนในแอปและ System Tray
 
 ## มีอะไรใหม่ใน v1.7.0 (แก้ปัญหา Quota ไม่ Realtime ทั้ง Android APK & Windows Desktop!)
 - 🌐 **เชื่อมต่อบัญชี Google จริงแบบ Live Sync (`Google Session` ในตัว ทั้ง Android & Windows)**:

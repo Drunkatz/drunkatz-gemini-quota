@@ -148,6 +148,7 @@ class QuotaRepository(private val appContext: Context) {
                         lastWidgetPct = st.overallRemainingPercent
                         lastWidgetMinute = curMinute
                         com.catnip.quota.widget.CatnipWidgetUpdater.updateAllWidgets(appContext, st)
+                        com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(appContext, st)
                     }
                 }
             }
@@ -168,9 +169,11 @@ class QuotaRepository(private val appContext: Context) {
                     _state.value = synced
                     writeMirrorSync(synced)
                     com.catnip.quota.widget.CatnipWidgetUpdater.updateAllWidgets(appContext, synced)
+                    com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(appContext, synced)
                 }
             } else {
                 persist(_state.value)
+                com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(appContext, _state.value)
             }
         } catch (_: Exception) {
             persist(_state.value)
@@ -218,6 +221,7 @@ class QuotaRepository(private val appContext: Context) {
         updatedState?.let {
             persist(it)
             com.catnip.quota.widget.CatnipWidgetUpdater.updateAllWidgets(appContext, it)
+            com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(appContext, it)
         }
     }
 
@@ -283,6 +287,40 @@ class QuotaRepository(private val appContext: Context) {
 
     fun setOverlayRunning(running: Boolean) {
         _state.update { it.copy(isOverlayRunning = running) }
+        com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(appContext, _state.value)
+    }
+
+    fun setLockScreenNotificationEnabled(enabled: Boolean) {
+        mutateAndSave { it.copy(lockScreenNotificationEnabled = enabled) }
+    }
+
+    fun togglePoolEnabled(poolId: String) {
+        mutateAndSave { current ->
+            val allIds = current.pools.map { it.poolId }.toSet()
+            val cur = if (current.enabledPoolIds.isEmpty()) allIds else current.enabledPoolIds
+            val next = if (poolId in cur) {
+                if (cur.size <= 1) cur else cur - poolId
+            } else {
+                cur + poolId
+            }
+            current.copy(enabledPoolIds = if (next.size >= allIds.size) emptySet() else next)
+        }
+    }
+
+    fun setEnabledPoolPreset(coreOnly: Boolean) {
+        mutateAndSave { current ->
+            val next = if (coreOnly) {
+                setOf(
+                    PlanPresets.POOL_GEMINI_APP,
+                    PlanPresets.POOL_AGY_GEMINI,
+                    PlanPresets.POOL_AGY_CLAUDE,
+                    PlanPresets.POOL_FLOW_CREDITS
+                )
+            } else {
+                emptySet()
+            }
+            current.copy(enabledPoolIds = next)
+        }
     }
 
     fun setVoiceReadbackEnabled(enabled: Boolean) {

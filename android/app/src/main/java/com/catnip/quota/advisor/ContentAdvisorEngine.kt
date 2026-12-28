@@ -82,15 +82,15 @@ object ContentAdvisorEngine {
         val tier = state.account.planTier
         val isUltra = tier == GooglePlanTier.AI_ULTRA_5X || tier == GooglePlanTier.AI_ULTRA_20X
 
-        val pGemini = state.poolById(PlanPresets.POOL_GEMINI_APP)
-        val pAgyGoogle = state.poolById(PlanPresets.POOL_AGY_GEMINI)
-        val pAgyClaude = state.poolById(PlanPresets.POOL_AGY_CLAUDE)
-        val pFlow = state.poolById(PlanPresets.POOL_FLOW_CREDITS)
-        val pNblm = state.poolById(PlanPresets.POOL_NOTEBOOK_LM)
-        val pAndroidStudio = state.poolById(PlanPresets.POOL_ANDROID_STUDIO)
-        val pAiStudio = state.poolById(PlanPresets.POOL_AI_STUDIO)
-        val pWhisk = state.poolById(PlanPresets.POOL_WHISK)
-        val pJules = state.poolById(PlanPresets.POOL_JULES_CLI)
+        val pGemini = state.enabledPoolById(PlanPresets.POOL_GEMINI_APP)
+        val pAgyGoogle = state.enabledPoolById(PlanPresets.POOL_AGY_GEMINI)
+        val pAgyClaude = state.enabledPoolById(PlanPresets.POOL_AGY_CLAUDE)
+        val pFlow = state.enabledPoolById(PlanPresets.POOL_FLOW_CREDITS)
+        val pNblm = state.enabledPoolById(PlanPresets.POOL_NOTEBOOK_LM)
+        val pAndroidStudio = state.enabledPoolById(PlanPresets.POOL_ANDROID_STUDIO)
+        val pAiStudio = state.enabledPoolById(PlanPresets.POOL_AI_STUDIO)
+        val pWhisk = state.enabledPoolById(PlanPresets.POOL_WHISK)
+        val pJules = state.enabledPoolById(PlanPresets.POOL_JULES_CLI)
 
         val geminiRemCu = pGemini?.remainingUnits ?: 0.0
         val geminiPct = pGemini?.remainingPercent ?: 0

@@ -288,7 +288,9 @@ data class QuotaDashboardState(
     val syncSourceLabelTh: String = "🟡 โหมดประมาณการ (ยังไม่เชื่อม Google จริง)",
     val lastSyncMessageTh: String = "",
     val hasSyncedRealData: Boolean = false,
-    val liveTickEpochMillis: Long = System.currentTimeMillis()
+    val liveTickEpochMillis: Long = System.currentTimeMillis(),
+    val lockScreenNotificationEnabled: Boolean = true,
+    val enabledPoolIds: Set<String> = emptySet()
 ) {
     val isSimulationActive: Boolean
         get() = simulationLabelTh != null && realPoolsBackup != null
@@ -296,17 +298,29 @@ data class QuotaDashboardState(
     val isLiveConnected: Boolean
         get() = hasSyncedRealData && syncSourceLabelTh.contains("🟢")
 
+    fun isPoolEnabled(poolId: String): Boolean =
+        enabledPoolIds.isEmpty() || poolId in enabledPoolIds
+
     val activePools: List<QuotaPool>
-        get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 }
+        get() = pools.filter { !it.isLockedOnCurrentPlan && it.limitUnits > 0.0 && isPoolEnabled(it.poolId) }
 
     val unlockedBuckets: List<QuotaBucket>
-        get() = buckets.filter { !it.isLockedOnCurrentPlan && it.limit > 0.0 }
+        get() = buckets.filter { !it.isLockedOnCurrentPlan && it.limit > 0.0 && isPoolEnabled(it.poolId) }
+
+    val enabledCategories: List<ServiceCategory>
+        get() {
+            val enabledSet = pools.filter { isPoolEnabled(it.poolId) }.map { it.category }.toSet()
+            return ServiceCategory.entries.filter { it in enabledSet }
+        }
 
     fun poolById(poolId: String): QuotaPool? = pools.find { it.poolId == poolId }
 
+    fun enabledPoolById(poolId: String): QuotaPool? =
+        if (isPoolEnabled(poolId)) pools.find { it.poolId == poolId } else null
+
     /**
-     * Overall quota health is averaged across TRUE POOLS (not duplicated across sibling models
-     * inside the same pool!).
+     * Overall quota health is averaged across TRUE POOLS the user enabled (not duplicated across
+     * sibling models inside the same pool, and excluding unchecked pools!).
      */
     val overallRemainingRatio: Float
         get() {
@@ -328,10 +342,10 @@ data class QuotaDashboardState(
         (categoryRatio(category) * 100f).roundToInt()
 
     fun poolsFor(category: ServiceCategory): List<QuotaPool> =
-        pools.filter { it.category == category }
+        pools.filter { it.category == category && isPoolEnabled(it.poolId) }
 
     fun bucketsFor(category: ServiceCategory): List<QuotaBucket> =
-        buckets.filter { it.category == category }
+        buckets.filter { it.category == category && isPoolEnabled(it.poolId) }
 
     val nextResetMillis: Long?
         get() = activePools

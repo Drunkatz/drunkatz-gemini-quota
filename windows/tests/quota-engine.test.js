@@ -109,4 +109,17 @@ const gemP = liveState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP
 assert.strictEqual(Math.round(engine.primaryRatio(gemP) * 100), 0);
 assert.strictEqual(gemP.resetAt, t0 + resetMs);
 
-console.log('ALL DUAL-WINDOW & REALTIME LIVE-SYNC WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+// 13. Active Pool Selection (enabledPoolIds): selecting ONLY Gemini + AGY + Flow hides & excludes Whisk/AI Studio/NotebookLM!
+const selState = {
+  email: 't@gmail.com',
+  planId: 'AI_PRO',
+  pools: engine.buildPools('AI_PRO', t0, true),
+  enabledPoolIds: [engine.POOL_IDS.GEMINI_APP, engine.POOL_IDS.AGY_GEMINI, engine.POOL_IDS.FLOW_CREDITS]
+};
+const selReport = engine.analyze(selState);
+assert.strictEqual(selReport.activePools.length, 3, 'Must ONLY compute 3 selected pools');
+assert.strictEqual(selReport.whiskImg, 0, 'Unchecked Whisk must NOT be counted');
+assert.strictEqual(selReport.aiStudioCalls, 0, 'Unchecked AI Studio must NOT be counted');
+assert(!selReport.unusedQuotas.some((u) => u.poolId === engine.POOL_IDS.WHISK), 'Unchecked Whisk must NOT appear in unusedQuotas');
+
+console.log('ALL DUAL-WINDOW, REALTIME & ACTIVE-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');

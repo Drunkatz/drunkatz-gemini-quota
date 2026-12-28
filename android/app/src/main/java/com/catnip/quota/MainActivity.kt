@@ -77,7 +77,12 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted ->
+        if (granted) {
+            val repo = (application as CatnipQuotaApp).repository
+            com.catnip.quota.notification.CatnipLockNotificationManager.syncLockScreenNotification(this, repo.state.value)
+        }
+    }
 
     private val voiceRecognizerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -185,6 +190,15 @@ class MainActivity : ComponentActivity() {
                                         FloatingCatnipService.start(this@MainActivity)
                                     }
                                 },
+                                onToggleLockScreenNotification = { enabled ->
+                                    if (enabled) requestNotificationIfNeeded()
+                                    repository.setLockScreenNotificationEnabled(enabled)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        if (enabled) "เปิดการ์ดแมวเมา % ค้างบนหน้าจอล็อกแล้ว 🔒🐱" else "ปิดการ์ดแจ้งเตือนหน้าจอล็อกแล้ว",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
                                 onRestoreRealStatus = {
                                     repository.restoreRealQuotaStatus()
                                     Toast.makeText(this@MainActivity, "กลับมาแสดงสถานะโควต้าปัจจุบันแล้ว 🐱🌿", Toast.LENGTH_SHORT).show()
@@ -235,6 +249,15 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onPickDeviceGoogleAccount = { launchGoogleAccountPicker() },
                                 onSelectPlanTier = { tier -> repository.selectPlanTier(tier) },
+                                onTogglePoolEnabled = { poolId -> repository.togglePoolEnabled(poolId) },
+                                onSelectPoolPreset = { coreOnly ->
+                                    repository.setEnabledPoolPreset(coreOnly)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        if (coreOnly) "เลือกเฉพาะชุด Gemini + AGY + Flow แล้ว 🎯" else "เปิดแสดงครบทุก Pool แล้ว ☑️",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
                                 onImportUsageText = { text -> repository.importUsageText(text) },
                                 onSaveGeminiApiKey = { key ->
                                     repository.updateGeminiApiKey(key)
