@@ -10,6 +10,7 @@
     "https://labs.google/*",
     "https://gemini.google.com/*",
     "https://antigravity.google/*",
+    "https://*.antigravity.google/*",
     "https://notebooklm.google.com/*",
     "https://aistudio.google.com/*"
   ],
@@ -23,6 +24,7 @@
         "https://labs.google/*",
         "https://gemini.google.com/*",
         "https://antigravity.google/*",
+        "https://*.antigravity.google/*",
         "https://notebooklm.google.com/*",
         "https://aistudio.google.com/*"
       ],

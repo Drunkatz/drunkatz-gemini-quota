@@ -638,14 +638,76 @@ class QuotaRepository(private val appContext: Context) {
                 }
             }
 
+            // 1.5 Real Antigravity Quota UI block parser!
+            var parsedAgyFromBlock = false
+            fun parseDualWindowBlock(blockText: String, poolId: String, label: String): Boolean {
+                if (blockText.isBlank()) return false
+                var hit = false
+                val wkMatch = Regex("""(?:weekly|7-?day|สัปดาห์)\s*(?:limit|cap|quota|เพดาน)?""", RegexOption.IGNORE_CASE).find(blockText)
+                val h5Match = Regex("""(?:5-?\s*h(?:our)?s?|รอบ\s*5\s*ชม\.?)\s*(?:limit|cap|quota|window)?""", RegexOption.IGNORE_CASE).find(blockText)
+                val idxWk = wkMatch?.range?.first ?: -1
+                val idx5h = h5Match?.range?.first ?: -1
+
+                fun sliceBetween(startIdx: Int, otherIdx: Int): String {
+                    if (startIdx < 0) return ""
+                    val endIdx = if (otherIdx > startIdx) otherIdx else minOf(blockText.length, startIdx + 180)
+                    return blockText.substring(startIdx, endIdx)
+                }
+
+                val wkSlice = sliceBetween(idxWk, idx5h)
+                val h5Slice = sliceBetween(idx5h, idxWk)
+
+                if (wkSlice.isNotEmpty()) {
+                    Regex("""(\d+(?:\.\d+)?)\s*%""").find(wkSlice)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let {
+                        setPoolPct(poolId, it, secondary = true, label = label)
+                        hit = true
+                    }
+                    parseResetDurationMillis(wkSlice)?.let { setReset(poolId, it, secondary = true) }
+                }
+                if (h5Slice.isNotEmpty()) {
+                    Regex("""(\d+(?:\.\d+)?)\s*%""").find(h5Slice)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let {
+                        setPoolPct(poolId, it, secondary = false, label = label)
+                        hit = true
+                    }
+                    parseResetDurationMillis(h5Slice)?.let { setReset(poolId, it, secondary = false) }
+                }
+                return hit
+            }
+
+            val hasAgyDualLabels = Regex("""(?:weekly\s*limit|5-?\s*h(?:our)?s?\s*limit)""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+            if (hasAgyDualLabels || urlLow.contains("antigravity")) {
+                val gemHdr = Regex("""(?:gemini\s*models?|google\s*models?)""", RegexOption.IGNORE_CASE).find(text)
+                val claudeHdr = Regex("""(?:claude\s*models?|anthropic\s*models?|partner\s*models?|third-?party\s*models?)""", RegexOption.IGNORE_CASE).find(text)
+                val idxGem = gemHdr?.range?.first ?: -1
+                val idxCl = claudeHdr?.range?.first ?: -1
+
+                if (idxGem >= 0) {
+                    val endGem = if (idxCl > idxGem) idxCl else minOf(text.length, idxGem + 420)
+                    if (parseDualWindowBlock(text.substring(idxGem, endGem), PlanPresets.POOL_AGY_GEMINI, "AGY Google")) {
+                        parsedAgyFromBlock = true
+                    }
+                }
+                if (idxCl >= 0) {
+                    val endCl = if (idxGem > idxCl) idxGem else minOf(text.length, idxCl + 420)
+                    if (parseDualWindowBlock(text.substring(idxCl, endCl), PlanPresets.POOL_AGY_CLAUDE, "AGY Claude")) {
+                        parsedAgyFromBlock = true
+                    }
+                }
+                if (!parsedAgyFromBlock && hasAgyDualLabels) {
+                    if (parseDualWindowBlock(text, PlanPresets.POOL_AGY_GEMINI, "AGY Google")) {
+                        parsedAgyFromBlock = true
+                    }
+                }
+            }
+
             // 2. Standard & real-world Dashboard / CLI `/usage` patterns
             val rules: List<Pair<Regex, (Double) -> Unit>> = listOf(
-                Regex("""(?:agy|antigravity|google\s*models?)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_GEMINI, v, secondary = true, label = "AGY Google") },
-                Regex("""(?:claude|opus|sonnet)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_CLAUDE, v, secondary = true, label = "AGY Claude") },
-                Regex("""gemini(?:\s*app)?\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_GEMINI_APP, v, secondary = true, label = "Gemini App") },
-                Regex("""(?:agy|antigravity|neon|carbon|helium)\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_GEMINI, v, label = "AGY Google") },
-                Regex("""(?:claude|opus|sonnet)\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_AGY_CLAUDE, v, label = "AGY Claude") },
-                Regex("""gemini(?:\s*app)?\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_GEMINI_APP, v, label = "Gemini App") },
+                Regex("""(?:agy|antigravity|google\s*models?)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (!parsedAgyFromBlock) setPoolPct(PlanPresets.POOL_AGY_GEMINI, v, secondary = true, label = "AGY Google") },
+                Regex("""(?:claude|opus|sonnet)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (updatedSummary.none { it.startsWith("AGY Claude (รอง)") }) setPoolPct(PlanPresets.POOL_AGY_CLAUDE, v, secondary = true, label = "AGY Claude") },
+                Regex("""gemini(?:\s*app)?\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (!parsedAgyFromBlock) setPoolPct(PlanPresets.POOL_GEMINI_APP, v, secondary = true, label = "Gemini App") },
+                Regex("""(?:agy|antigravity|neon|carbon|helium)\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (!parsedAgyFromBlock) setPoolPct(PlanPresets.POOL_AGY_GEMINI, v, label = "AGY Google") },
+                Regex("""(?:claude|opus|sonnet)(?!\s*models?\s*(?:weekly|5h))\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (updatedSummary.none { it.startsWith("AGY Claude ") }) setPoolPct(PlanPresets.POOL_AGY_CLAUDE, v, label = "AGY Claude") },
+                Regex("""gemini(?:\s*app)?(?!\s*models?)\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> if (!parsedAgyFromBlock) setPoolPct(PlanPresets.POOL_GEMINI_APP, v, label = "Gemini App") },
                 Regex("""notebook(?:\s*lm)?\D{0,22}(\d+(?:\.\d+)?)\s*%""", RegexOption.IGNORE_CASE) to { v -> setPoolPct(PlanPresets.POOL_NOTEBOOK_LM, v, label = "NotebookLM") },
                 Regex("""flow\D{0,20}([\d,]+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> if (updatedSummary.none { it.startsWith("Flow") }) setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, v, "Flow Credits") },
                 Regex("""android\s*studio\D{0,20}([\d,]+(?:\.\d+)?)""", RegexOption.IGNORE_CASE) to { v -> setPoolAbs(PlanPresets.POOL_ANDROID_STUDIO, v, "Android Studio") },
@@ -684,17 +746,19 @@ class QuotaRepository(private val appContext: Context) {
             }
 
             // 5. Real reset countdown timer extraction ("Resets in 3h 24m")
-            val resetMs = parseResetDurationMillis(text)
-            if (resetMs != null) {
-                val isLong = resetMs > 24L * 60L * 60L * 1000L
-                if (urlLow.contains("antigravity") || Regex("""agy|antigravity""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
-                    setReset(PlanPresets.POOL_AGY_GEMINI, resetMs, isLong)
-                }
-                if (urlLow.contains("gemini.google.com") || Regex("""gemini""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
-                    setReset(PlanPresets.POOL_GEMINI_APP, resetMs, isLong)
-                }
-                if (urlLow.contains("notebooklm")) {
-                    setReset(PlanPresets.POOL_NOTEBOOK_LM, resetMs, isLong)
+            if (!parsedAgyFromBlock) {
+                val resetMs = parseResetDurationMillis(text)
+                if (resetMs != null) {
+                    val isLong = resetMs > 24L * 60L * 60L * 1000L
+                    if (urlLow.contains("antigravity") || Regex("""agy|antigravity""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                        setReset(PlanPresets.POOL_AGY_GEMINI, resetMs, isLong)
+                    }
+                    if (urlLow.contains("gemini.google.com") || Regex("""gemini""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                        setReset(PlanPresets.POOL_GEMINI_APP, resetMs, isLong)
+                    }
+                    if (urlLow.contains("notebooklm")) {
+                        setReset(PlanPresets.POOL_NOTEBOOK_LM, resetMs, isLong)
+                    }
                 }
             }
 

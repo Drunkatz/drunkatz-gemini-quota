@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.8.2) 🐱🌿🌐
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync (ซิงค์จาก Chrome/Edge จริง ไม่ติดบล็อก Google!) + เลือกเฉพาะ Pool ที่ใช้จริง + Windows Screen Saver แท้ (`.scr`) — Android APK & Windows Desktop**
+# Catnip Quota Jar (v1.8.3) 🐱🌿📌
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync (ซิงค์จาก Chrome/Edge จริง + Antigravity `Gemini Models` 2 รอบเป๊ะ!) + Windows Screen Saver แท้ (`.scr`) — Android APK & Windows Desktop**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,18 +10,26 @@
   <img src="docs/assets/catnip_poster_v182_en.jpg" alt="Catnip Quota Jar v1.8.2 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.8.2 — แก้ Google บล็อกล็อกอินบน Windows ด้วย Chrome/Edge Real-Browser Sync + Native `.scr` 🌐🪟✨)
-- 💻 **Windows Desktop Installer (`v1.8.2 .exe`, 81 MB — แถม Chrome/Edge Auto-Sync Extension + `CatnipQuota.scr` ครบชุด!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1VW-sxpmWIM3ZUTnUhtNTZfvHsCVCQa_m/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.2)
+## ดาวน์โหลดทันที (v1.8.3 — แก้ตำแหน่งแมวลอย + แก้หน้าต่างขยายออกข้าง Windows + แก้ซิงค์โควต้า AGY `Gemini Models` เป๊ะ! 🎯)
+- 💻 **Windows Desktop Installer (`v1.8.3 .exe`, 81 MB — แถม Chrome/Edge Auto-Sync Extension + `CatnipQuota.scr` ครบชุด!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1XXUu7E1jg-iT44LCTCKTKSZUA3Era1Ey/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.3)
+- 📱 **Android APK (`v1.8.3`, 12 MB — Signed Release, แก้ตำแหน่งแมวลอย + ซิงค์ AGY `Gemini Models` + Lock Screen Widget)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.3.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1knGkhIDULjW9myZ-eN_tiLylCNtlCkoE/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
-- 📱 **Android APK (`v1.8.0`, 12 MB — Lock Screen Widget + Rich Notification + เลือก Pool ที่ใช้จริง)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1iP49Cmb2P1yg4JIbyHh138-OGZw5NEYp/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.8.2` (ล่าสุด!)**:
+- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.8.2+` (ล่าสุด!)**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v182_th.jpg) • [Google Drive](https://drive.google.com/file/d/1Z9znnCUPvz4GAAZYGNcVrIa69Va9mzHk/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v182_en.jpg) • [Google Drive](https://drive.google.com/file/d/1cV55gSV0wU-Sw1S374rjlnd4O6DH8sbt/view)
-- 🏷️ **หน้า Release Notes**: [v1.8.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.2)
+- 🏷️ **หน้า Release Notes**: [v1.8.3 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.3)
 
 ---
+
+## มีอะไรใหม่ใน v1.8.3 (แก้บั๊ก 3 จุดสำคัญทั้ง Windows & Android!)
+- 📍 **แก้แมวลอยกลับตำแหน่งเดิมเป๊ะ (ทั้ง Windows + Android)**:
+  - จำพิกัด `(x, y)` ของตัวแมวลอยก่อนขยายหน้าต่างและบันทึกลงเครื่องไว้ตลอด — พอย่อโถหรือกดเปิดหน้าหลัก แมวลอยจะกลับมาอยู่ที่เดิมเป๊ะ ไม่เด้งไปมุมซ้ายบนของหน้าต่างอีกต่อไป!
+- 🛡️ **แก้บั๊กหน้าต่าง Windows ขยายออกข้างเองเมื่อกดเมาส์ค้างตรงช่องว่าง**:
+  - เปลี่ยนมาใช้ `applyLockedWindowBounds` (ล็อก `min/max` + ระบุ `width/height` ชัดเจนทุกครั้งที่ลาก + กัน `will-resize` + กรองการกดค้างไม่ให้ยิง `moveBy`) แก้บั๊ก High-DPI Scaling ของ Electron บน Windows ขาดสนิท
+- 🎯 **แก้ตัวอ่านโควต้า Antigravity (`Gemini Models` / `Claude Models`) ให้ตรง 100% (ทั้ง Windows + Android)**:
+  - รองรับรูปแบบหน้าจอจริงของ Antigravity (`Gemini Models` → `Weekly limit 20% left / Resets in 9h 40m` + `5h limit 50% left / Resets in 1h 52m`) แยกเวลารีเซ็ตทั้ง 2 รอบได้เป๊ะ และไม่ไปทับ Pool ของ `Gemini App` อีกต่อไป! (ก๊อปข้อความจากหน้าโควต้า Antigravity แล้วกด `📋 ซิงค์ Clipboard` หรือเปิดผ่าน Chrome/Edge Extension ได้ทันที)
 
 ## มีอะไรใหม่ใน v1.8.2 (แก้ปัญหา Google บล็อกล็อกอินบน Windows `"This browser or app may not be secure"`! 🌐✅)
 - 🛡️ **เปลี่ยนจากหน้าต่างล็อกอินใน Electron เป็น Real-Browser Sync 100%** (ใช้ **Google Chrome / Microsoft Edge จริง** ที่คุณล็อกอิน Google ไว้อยู่แล้ว — ไม่ต้องกรอกรหัสผ่านในแอป และไม่โดน Google บล็อกอีกเลย!)

@@ -33,6 +33,8 @@ let isExpanded = false;
 let isQuitting = false;
 let activeMicProc = null;
 let liveTraySummary = { pct: 76, label: 'กำลังโหลดโควต้า...', syncedLabel: '' };
+let savedBubblePos = null;
+let bubblePosSaveTimer = null;
 
 const GOOGLE_SYNC_PARTITION = 'persist:google-quota';
 const CHROME_DESKTOP_UA =
@@ -54,7 +56,9 @@ function readWindowPrefs() {
     skipTaskbar: true,
     lockAlertsEnabled: true,
     screensaverEnabled: true,
-    screensaverIdleMinutes: 3
+    screensaverIdleMinutes: 3,
+    bubbleX: null,
+    bubbleY: null
   };
   try {
     const file = getPrefsPath();
@@ -68,7 +72,9 @@ function readWindowPrefs() {
         screensaverIdleMinutes:
           typeof data.screensaverIdleMinutes === 'number' && data.screensaverIdleMinutes >= 1
             ? data.screensaverIdleMinutes
-            : defaults.screensaverIdleMinutes
+            : defaults.screensaverIdleMinutes,
+        bubbleX: typeof data.bubbleX === 'number' && Number.isFinite(data.bubbleX) ? Math.round(data.bubbleX) : null,
+        bubbleY: typeof data.bubbleY === 'number' && Number.isFinite(data.bubbleY) ? Math.round(data.bubbleY) : null
       };
     }
     // Migrate legacy autostart config if present
@@ -87,6 +93,47 @@ function saveWindowPrefs(partial) {
     fs.writeFileSync(getPrefsPath(), JSON.stringify(next), 'utf8');
   } catch (_) {}
   return next;
+}
+
+function schedulePersistBubblePos(x, y) {
+  savedBubblePos = { x: Math.round(x), y: Math.round(y) };
+  if (bubblePosSaveTimer) clearTimeout(bubblePosSaveTimer);
+  bubblePosSaveTimer = setTimeout(() => {
+    bubblePosSaveTimer = null;
+    if (savedBubblePos) {
+      saveWindowPrefs({ bubbleX: savedBubblePos.x, bubbleY: savedBubblePos.y });
+    }
+  }, 350);
+}
+
+function clampPositionToWorkArea(x, y, size) {
+  const display = screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) });
+  const area = display.workArea;
+  let nx = Math.round(x);
+  let ny = Math.round(y);
+  if (nx + size.width > area.x + area.width - 8) nx = area.x + area.width - size.width - 12;
+  if (ny + size.height > area.y + area.height - 8) ny = area.y + area.height - size.height - 12;
+  nx = Math.max(area.x + 8, nx);
+  ny = Math.max(area.y + 8, ny);
+  return { x: nx, y: ny };
+}
+
+function applyLockedWindowBounds(x, y, size) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  // Lock min/max dimensions AND always pass explicit width/height in setBounds()
+  // to completely prevent Electron's Windows high-DPI (125%/150%) sideways window-growth bug!
+  try {
+    mainWindow.setMinimumSize(size.width, size.height);
+    mainWindow.setMaximumSize(size.width, size.height);
+  } catch (_) {}
+  mainWindow.setBounds({
+    x: rx,
+    y: ry,
+    width: size.width,
+    height: size.height
+  });
 }
 
 function applyAutoStart(enabled) {
@@ -137,14 +184,25 @@ function runPowerShellEncoded(script, timeoutMs = 14000) {
 
 function createWindow() {
   const display = screen.getPrimaryDisplay();
-  const { width: sw, height: sh } = display.workAreaSize;
+  const area = display.workArea;
   const prefs = readWindowPrefs();
+  const defaultX = area.x + area.width - BUBBLE_SIZE.width - 28;
+  const defaultY = area.y + area.height - BUBBLE_SIZE.height - 40;
+  const initPos =
+    typeof prefs.bubbleX === 'number' && typeof prefs.bubbleY === 'number'
+      ? clampPositionToWorkArea(prefs.bubbleX, prefs.bubbleY, BUBBLE_SIZE)
+      : { x: defaultX, y: defaultY };
+  savedBubblePos = { x: initPos.x, y: initPos.y };
 
   mainWindow = new BrowserWindow({
     width: BUBBLE_SIZE.width,
     height: BUBBLE_SIZE.height,
-    x: sw - BUBBLE_SIZE.width - 28,
-    y: sh - BUBBLE_SIZE.height - 40,
+    minWidth: BUBBLE_SIZE.width,
+    maxWidth: BUBBLE_SIZE.width,
+    minHeight: BUBBLE_SIZE.height,
+    maxHeight: BUBBLE_SIZE.height,
+    x: initPos.x,
+    y: initPos.y,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -162,6 +220,9 @@ function createWindow() {
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.setSkipTaskbar(prefs.skipTaskbar);
+  mainWindow.on('will-resize', (event) => {
+    event.preventDefault();
+  });
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   // Intercept Alt+F4 / close button -> minimize to System Tray cleanly instead of killing app
@@ -396,31 +457,28 @@ function createTray() {
 }
 
 ipcMain.handle('catnip:set-expanded', (_event, expand) => {
-  if (!mainWindow) return false;
-  isExpanded = Boolean(expand);
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const wasExpanded = isExpanded;
+  const nextExpanded = Boolean(expand);
   const [curX, curY] = mainWindow.getPosition();
-  const display = screen.getDisplayNearestPoint({ x: curX, y: curY });
-  const area = display.workArea;
 
-  const target = isExpanded ? PANEL_SIZE : BUBBLE_SIZE;
-  let nextX = curX;
-  let nextY = curY;
-
-  if (nextX + target.width > area.x + area.width - 12) {
-    nextX = area.x + area.width - target.width - 16;
+  if (nextExpanded) {
+    // Snapshot exact floating cat coordinates BEFORE expanding & clamping the big panel!
+    if (!wasExpanded) {
+      savedBubblePos = { x: curX, y: curY };
+      saveWindowPrefs({ bubbleX: curX, bubbleY: curY });
+    }
+    isExpanded = true;
+    const clamped = clampPositionToWorkArea(curX, curY, PANEL_SIZE);
+    applyLockedWindowBounds(clamped.x, clamped.y, PANEL_SIZE);
+  } else {
+    isExpanded = false;
+    // Restore the floating cat right back to its exact pre-expand position!
+    const targetPos = savedBubblePos
+      ? clampPositionToWorkArea(savedBubblePos.x, savedBubblePos.y, BUBBLE_SIZE)
+      : clampPositionToWorkArea(curX, curY, BUBBLE_SIZE);
+    applyLockedWindowBounds(targetPos.x, targetPos.y, BUBBLE_SIZE);
   }
-  if (nextY + target.height > area.y + area.height - 12) {
-    nextY = area.y + area.height - target.height - 16;
-  }
-  nextX = Math.max(area.x + 8, nextX);
-  nextY = Math.max(area.y + 8, nextY);
-
-  mainWindow.setBounds({
-    x: Math.round(nextX),
-    y: Math.round(nextY),
-    width: target.width,
-    height: target.height
-  });
   return isExpanded;
 });
 
@@ -429,9 +487,18 @@ ipcMain.handle('catnip:get-skip-taskbar', () => readWindowPrefs().skipTaskbar);
 ipcMain.handle('catnip:set-skip-taskbar', (_event, enabled) => applySkipTaskbar(enabled));
 
 ipcMain.handle('catnip:move-by', (_event, dx, dy) => {
-  if (!mainWindow) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const rdx = Math.round(Number(dx) || 0);
+  const rdy = Math.round(Number(dy) || 0);
+  if (rdx === 0 && rdy === 0) return;
   const [x, y] = mainWindow.getPosition();
-  mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
+  const nextX = x + rdx;
+  const nextY = y + rdy;
+  const lockedSize = isExpanded ? PANEL_SIZE : BUBBLE_SIZE;
+  applyLockedWindowBounds(nextX, nextY, lockedSize);
+  if (!isExpanded) {
+    schedulePersistBubblePos(nextX, nextY);
+  }
 });
 
 ipcMain.handle('catnip:get-auto-start', () => readWindowPrefs().autoStart);
@@ -644,7 +711,7 @@ function sendLiveSyncPayload(payload) {
 
 function looksLikeGoogleQuotaText(txt) {
   if (!txt || txt.length < 15 || txt.length > 40000) return false;
-  return /(ai credits|credits remaining|credit|quota|gemini|antigravity|notebooklm|flow|whisk|veo|resets in|reached your limit|429|resource_exhausted|เหลือ|โควต้า|รีเซ็ต)/i.test(txt);
+  return /(ai credits|credits remaining|credit|quota|weekly limit|5h limit|5-hour limit|%\s*left|gemini|antigravity|notebooklm|flow|whisk|veo|resets in|reached your limit|429|resource_exhausted|เหลือ|โควต้า|รีเซ็ต)/i.test(txt);
 }
 
 function armClipboardSync(durationMs = 300000) {

@@ -765,11 +765,15 @@
     }
 
     function bindDrag(el, clickToExpand) {
-      let down = false, moved = false, longPressed = false, sx = 0, sy = 0, holdTimer = null;
+      let down = false, moved = false, longPressed = false, sx = 0, sy = 0, startX = 0, startY = 0, holdTimer = null;
       const clearHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+      const resetDrag = () => { clearHold(); down = false; moved = false; longPressed = false; };
       el.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || e.target.closest('button, input, select, textarea')) return;
-        down = true; moved = false; longPressed = false; sx = e.screenX; sy = e.screenY;
+        if (e.button !== 0 || e.target.closest('button, input, select, textarea, a, label')) return;
+        e.preventDefault();
+        down = true; moved = false; longPressed = false;
+        sx = e.screenX; sy = e.screenY;
+        startX = e.screenX; startY = e.screenY;
         clearHold();
         if (clickToExpand) {
           // Long-press (>= 550ms without dragging) -> Direct Voice Mic, matching Android Widget!
@@ -783,11 +787,19 @@
       });
       window.addEventListener('mousemove', (e) => {
         if (!down) return;
-        const dx = e.screenX - sx; const dy = e.screenY - sy;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        if ((e.buttons & 1) === 0) {
+          resetDrag();
+          return;
+        }
+        if (!moved) {
+          if (Math.hypot(e.screenX - startX, e.screenY - startY) < 4) return;
           moved = true;
           clearHold();
+          sx = e.screenX; sy = e.screenY;
+          return;
         }
+        const dx = e.screenX - sx; const dy = e.screenY - sy;
+        if (dx === 0 && dy === 0) return;
         sx = e.screenX; sy = e.screenY;
         if (isElectron) window.catnipDesktop.moveBy(dx, dy);
       });
@@ -795,8 +807,10 @@
         clearHold();
         if (down && !moved && !longPressed && clickToExpand) setExpanded(true);
         down = false;
+        moved = false;
         longPressed = false;
       });
+      window.addEventListener('blur', resetDrag);
     }
     bindDrag(document.getElementById('bubble-view'), true);
     bindDrag(document.getElementById('panel-header'), false);

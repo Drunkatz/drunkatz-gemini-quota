@@ -154,8 +154,27 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
     private var isExpandedState = mutableStateOf(false)
     private var floatingReplyBubble = mutableStateOf<String?>(null)
     private var replyHideJob: Job? = null
+    private var savedBubbleX: Int = 24
+    private var savedBubbleY: Int = 260
 
     private var screenOnReceiver: android.content.BroadcastReceiver? = null
+
+    private fun overlayPrefs() = getSharedPreferences("catnip_overlay_prefs", Context.MODE_PRIVATE)
+
+    private fun loadSavedBubblePosition() {
+        val prefs = overlayPrefs()
+        val dm = resources.displayMetrics
+        val maxX = (dm.widthPixels - 120).coerceAtLeast(24)
+        val maxY = (dm.heightPixels - 180).coerceAtLeast(80)
+        savedBubbleX = prefs.getInt("bubble_x", 24).coerceIn(-40, maxX)
+        savedBubbleY = prefs.getInt("bubble_y", 260).coerceIn(0, maxY)
+    }
+
+    private fun persistBubblePosition(x: Int, y: Int) {
+        savedBubbleX = x
+        savedBubbleY = y
+        overlayPrefs().edit().putInt("bubble_x", x).putInt("bubble_y", y).apply()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -284,6 +303,7 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
     }
 
     private fun attachOverlayWindow() {
+        loadSavedBubblePosition()
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -292,8 +312,8 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 260
+            x = savedBubbleX
+            y = savedBubbleY
         }
         layoutParams = params
 
@@ -318,7 +338,12 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
                             onDrag = { dx, dy ->
                                 params.x += dx.roundToInt()
                                 params.y += dy.roundToInt()
+                                savedBubbleX = params.x
+                                savedBubbleY = params.y
                                 updateWindowLayout()
+                            },
+                            onDragEnd = {
+                                persistBubblePosition(params.x, params.y)
                             },
                             onExpand = { toggleExpanded(true) },
                             onDirectMicClick = { launchDirectVoicePrompt() }
@@ -359,19 +384,26 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
     }
 
     private fun toggleExpanded(expand: Boolean) {
-        isExpandedState.value = expand
+        val wasExpanded = isExpandedState.value
         val params = layoutParams ?: return
         if (expand) {
+            if (!wasExpanded) {
+                persistBubblePosition(params.x, params.y)
+            }
+            isExpandedState.value = true
             floatingReplyBubble.value = null
             params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             params.width = (resources.displayMetrics.widthPixels * 0.92f).roundToInt()
             params.x = (resources.displayMetrics.widthPixels * 0.04f).roundToInt()
             params.y = 140
         } else {
+            isExpandedState.value = false
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             params.width = WindowManager.LayoutParams.WRAP_CONTENT
-            params.x = 24
+            // Restore the exact floating cat position instead of jumping to top-left!
+            params.x = savedBubbleX
+            params.y = savedBubbleY
         }
         updateWindowLayout()
     }
@@ -385,6 +417,7 @@ class FloatingCatnipService : LifecycleService(), SavedStateRegistryOwner, ViewM
     }
 
     override fun onDestroy() {
+        persistBubblePosition(savedBubbleX, savedBubbleY)
         replyHideJob?.cancel()
         screenOnReceiver?.let {
             try { unregisterReceiver(it) } catch (_: Exception) {}
@@ -416,6 +449,7 @@ private fun FloatingCatBubble(
     replyBubble: String?,
     onDismissReply: () -> Unit,
     onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
     onExpand: () -> Unit,
     onDirectMicClick: () -> Unit
 ) {
@@ -423,7 +457,10 @@ private fun FloatingCatBubble(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
+                detectDragGestures(
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() }
+                ) { change, dragAmount ->
                     change.consume()
                     onDrag(dragAmount.x, dragAmount.y)
                 }

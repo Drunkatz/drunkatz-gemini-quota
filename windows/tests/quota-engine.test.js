@@ -122,4 +122,30 @@ assert.strictEqual(selReport.whiskImg, 0, 'Unchecked Whisk must NOT be counted')
 assert.strictEqual(selReport.aiStudioCalls, 0, 'Unchecked AI Studio must NOT be counted');
 assert(!selReport.unusedQuotas.some((u) => u.poolId === engine.POOL_IDS.WHISK), 'Unchecked Whisk must NOT appear in unusedQuotas');
 
-console.log('ALL DUAL-WINDOW, REALTIME & ACTIVE-POOL WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+// 14. Exact Antigravity Gemini Models dual-window UI block (Weekly limit 20% left / Resets in 9h 40m + 5h limit 50% left / Resets in 1h 52m)
+const agyState = {
+  email: 't@gmail.com',
+  planId: 'AI_PRO',
+  pools: engine.buildPools('AI_PRO', t0, true)
+};
+const gemBefore = engine.primaryRatio(agyState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP));
+const agyText = `Gemini Models
+Weekly limit
+Resets in 9h 40m
+20% left
+5h limit
+Resets in 1h 52m
+50% left`;
+const rAgy = engine.importUsageText(agyText, agyState, { now: t0, sourceLabel: '🟢 Clipboard Sync' });
+assert(rAgy.count >= 2, 'Must parse both Weekly & 5h percentages from Antigravity Gemini Models block');
+const agyG = agyState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+assert.strictEqual(Math.round(engine.primaryRatio(agyG) * 100), 50, '5h limit must be 50%');
+assert.strictEqual(Math.round(engine.secondaryRatio(agyG) * 100), 20, 'Weekly limit must be 20%');
+assert.strictEqual(Math.round(engine.poolRatio(agyG) * 100), 20, 'Effective AGY pool must reflect 20% weekly bottleneck');
+assert.strictEqual(agyG.resetAt, t0 + (1 * 60 + 52) * 60 * 1000, '5h reset must be 1h 52m');
+assert.strictEqual(agyG.secondaryResetAt, t0 + (9 * 60 + 40) * 60 * 1000, 'Weekly reset must be 9h 40m');
+const gemAfter = engine.primaryRatio(agyState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP));
+assert.strictEqual(gemAfter, gemBefore, 'Antigravity Gemini Models block must NOT overwrite Gemini App pool');
+
+console.log('ALL DUAL-WINDOW, REALTIME, ACTIVE-POOL & AGY-BLOCK WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+

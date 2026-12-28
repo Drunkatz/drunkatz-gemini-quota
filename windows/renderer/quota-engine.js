@@ -783,14 +783,82 @@
       }
     }
 
+    // 1.5 Real Antigravity Quota UI block parser!
+    // Matches exact Antigravity layout:
+    //   Gemini Models
+    //   Weekly limit   20% left   Resets in 9h 40m
+    //   5h limit       50% left   Resets in 1h 52m
+    // (works regardless of whether "% left" appears before or after "Resets in ...")
+    let parsedAgyFromBlock = false;
+    const parseDualWindowBlock = (blockText, poolId, label) => {
+      if (!blockText) return false;
+      let hit = false;
+      const idxWk = blockText.search(/(?:weekly|7-?day|สัปดาห์)\s*(?:limit|cap|quota|เพดาน)?/i);
+      const idx5h = blockText.search(/(?:5-?\s*h(?:our)?s?|รอบ\s*5\s*ชม\.?)\s*(?:limit|cap|quota|window)?/i);
+
+      const sliceBetween = (startIdx, otherIdx) => {
+        if (startIdx < 0) return '';
+        const endIdx = otherIdx > startIdx ? otherIdx : Math.min(blockText.length, startIdx + 180);
+        return blockText.slice(startIdx, endIdx);
+      };
+
+      const wkSlice = sliceBetween(idxWk, idx5h);
+      const h5Slice = sliceBetween(idx5h, idxWk);
+
+      if (wkSlice) {
+        const pctM = wkSlice.match(/(\d+(?:\.\d+)?)\s*%/i);
+        if (pctM) {
+          setPct(poolId, parseFloat(pctM[1]), true, label);
+          hit = true;
+        }
+        const rstMs = parseResetDurationMs(wkSlice);
+        if (rstMs) setReset(poolId, rstMs, true);
+      }
+      if (h5Slice) {
+        const pctM = h5Slice.match(/(\d+(?:\.\d+)?)\s*%/i);
+        if (pctM) {
+          setPct(poolId, parseFloat(pctM[1]), false, label);
+          hit = true;
+        }
+        const rstMs = parseResetDurationMs(h5Slice);
+        if (rstMs) setReset(poolId, rstMs, false);
+      }
+      return hit;
+    };
+
+    const hasAgyDualLabels = /(?:weekly\s*limit|5-?\s*h(?:our)?s?\s*limit)/i.test(text);
+    if (hasAgyDualLabels || sourceUrl.includes('antigravity')) {
+      const idxGemModels = text.search(/(?:gemini\s*models?|google\s*models?)/i);
+      const idxClaudeModels = text.search(/(?:claude\s*models?|anthropic\s*models?|partner\s*models?|third-?party\s*models?)/i);
+
+      if (idxGemModels >= 0) {
+        const endGem = idxClaudeModels > idxGemModels ? idxClaudeModels : Math.min(text.length, idxGemModels + 420);
+        if (parseDualWindowBlock(text.slice(idxGemModels, endGem), POOL_IDS.AGY_GEMINI, 'AGY Google')) {
+          parsedAgyFromBlock = true;
+        }
+      }
+      if (idxClaudeModels >= 0) {
+        const endCl = idxGemModels > idxClaudeModels ? idxGemModels : Math.min(text.length, idxClaudeModels + 420);
+        if (parseDualWindowBlock(text.slice(idxClaudeModels, endCl), POOL_IDS.AGY_CLAUDE, 'AGY Claude')) {
+          parsedAgyFromBlock = true;
+        }
+      }
+      // Fallback: user copied just "Weekly limit ... 20% left ... 5h limit ... 50% left" without heading
+      if (!parsedAgyFromBlock && hasAgyDualLabels) {
+        if (parseDualWindowBlock(text, POOL_IDS.AGY_GEMINI, 'AGY Google')) {
+          parsedAgyFromBlock = true;
+        }
+      }
+    }
+
     // 2. Standard & Real-world Dashboard / CLI `/usage` patterns
     const rules = [
-      [/(?:agy|antigravity|google\s*models?)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, true, 'AGY Google')],
-      [/(?:claude|opus|sonnet)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, true, 'AGY Claude')],
-      [/gemini(?:\s*app)?\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, true, 'Gemini App')],
-      [/(?:agy|antigravity|neon|carbon|helium)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_GEMINI, v, false, 'AGY Google')],
-      [/(?:claude|opus|sonnet)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.AGY_CLAUDE, v, false, 'AGY Claude')],
-      [/gemini(?:\s*app)?\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.GEMINI_APP, v, false, 'Gemini App')],
+      [/(?:agy|antigravity|google\s*models?)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!parsedAgyFromBlock) setPct(POOL_IDS.AGY_GEMINI, v, true, 'AGY Google'); }],
+      [/(?:claude|opus|sonnet)\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!updates.some((u) => u.startsWith('AGY Claude (รอง)'))) setPct(POOL_IDS.AGY_CLAUDE, v, true, 'AGY Claude'); }],
+      [/gemini(?:\s*app)?\s*(?:week|weekly|7-?day|สัปดาห์)\D{0,14}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!parsedAgyFromBlock) setPct(POOL_IDS.GEMINI_APP, v, true, 'Gemini App'); }],
+      [/(?:agy|antigravity|neon|carbon|helium)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!parsedAgyFromBlock) setPct(POOL_IDS.AGY_GEMINI, v, false, 'AGY Google'); }],
+      [/(?:claude|opus|sonnet)(?!\s*models?\s*(?:weekly|5h))\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!updates.some((u) => u.startsWith('AGY Claude '))) setPct(POOL_IDS.AGY_CLAUDE, v, false, 'AGY Claude'); }],
+      [/gemini(?:\s*app)?(?!\s*models?)\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => { if (!parsedAgyFromBlock) setPct(POOL_IDS.GEMINI_APP, v, false, 'Gemini App'); }],
       [/notebook(?:\s*lm)?\D{0,22}(\d+(?:\.\d+)?)\s*%/i, (v) => setPct(POOL_IDS.NOTEBOOK_LM, v, false, 'NotebookLM')],
       [/flow\D{0,20}([\d,]+(?:\.\d+)?)/i, (v) => { if (!updates.some((u) => u.startsWith('Flow'))) setAbs(POOL_IDS.FLOW_CREDITS, v, 'Flow Credits'); }],
       [/android\s*studio\D{0,20}([\d,]+(?:\.\d+)?)/i, (v) => setAbs(POOL_IDS.ANDROID_STUDIO, v, 'Android Studio')],
@@ -819,12 +887,14 @@
       else if (sourceUrl.includes('aistudio')) setPct(POOL_IDS.AI_STUDIO, 0, false, 'AI Studio (429)');
     }
 
-    // 5. Real reset timer extraction (e.g. "Resets in 3h 24m")
-    const resetMs = parseResetDurationMs(text);
-    if (resetMs) {
-      if (sourceUrl.includes('antigravity') || /agy|antigravity/i.test(text)) setReset(POOL_IDS.AGY_GEMINI, resetMs, resetMs > DUR_DAY);
-      if (sourceUrl.includes('gemini.google.com') || /gemini/i.test(text)) setReset(POOL_IDS.GEMINI_APP, resetMs, resetMs > DUR_DAY);
-      if (sourceUrl.includes('notebooklm')) setReset(POOL_IDS.NOTEBOOK_LM, resetMs, resetMs > DUR_DAY);
+    // 5. Real reset timer extraction (e.g. "Resets in 3h 24m") — skipped for AGY if already parsed per-window above!
+    if (!parsedAgyFromBlock) {
+      const resetMs = parseResetDurationMs(text);
+      if (resetMs) {
+        if (sourceUrl.includes('antigravity') || /agy|antigravity/i.test(text)) setReset(POOL_IDS.AGY_GEMINI, resetMs, resetMs > DUR_DAY);
+        if (sourceUrl.includes('gemini.google.com') || /gemini/i.test(text)) setReset(POOL_IDS.GEMINI_APP, resetMs, resetMs > DUR_DAY);
+        if (sourceUrl.includes('notebooklm')) setReset(POOL_IDS.NOTEBOOK_LM, resetMs, resetMs > DUR_DAY);
+      }
     }
 
     if (count > 0) {
@@ -837,7 +907,7 @@
       updates,
       msg: count > 0
         ? `ซิงค์ Pool สำเร็จ ${count} รายการ (${updates.slice(0, 4).join(', ')})! 🌿`
-        : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini 70%, AGY 65%, AGY weekly 80%, Claude 40%, Flow 720'
+        : 'จับรูปแบบไม่ได้ ลองเช่น: Gemini Models (Weekly limit 20% left / 5h limit 50% left), AGY 50%, AGY weekly 20%, Flow 720'
     };
   }
 
