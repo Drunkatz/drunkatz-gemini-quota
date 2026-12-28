@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, session, Notification, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, session, Notification, powerMonitor, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
 const https = require('https');
 const { exec, execFile } = require('child_process');
 
@@ -15,11 +16,16 @@ if (IS_NATIVE_SCR_MODE) {
 }
 
 let mainWindow = null;
-let googleSyncWindow = null;
 let screensaverWindow = null;
 let blackoutWindows = [];
 let telemetryWatcher = null;
 let idleMonitorTimer = null;
+let browserSyncServer = null;
+let browserSyncPort = 47821;
+let lastExtensionSyncAt = 0;
+let clipboardTimer = null;
+let clipboardWatchUntil = 0;
+let lastClipboardText = '';
 let isSystemLocked = false;
 let lastLiveSnapshot = null;
 let tray = null;
@@ -224,9 +230,9 @@ function rebuildTrayMenu() {
       }
     },
     {
-      label: '🌐 เชื่อมต่อบัญชี Google จริง (Live Login)',
+      label: '🌐 ซิงค์จาก Chrome / Edge จริง (ไม่ติดบล็อก Google!)',
       click: () => {
-        openGoogleSyncWindow('https://one.google.com/ai/credits');
+        openRealBrowserSync('https://one.google.com/ai/credits');
       }
     },
     {
@@ -611,17 +617,21 @@ ipcMain.handle('catnip:transcribe-audio-gemini', async (_event, payload) => {
 });
 
 function getLiveTelemetryPath() {
-  return path.join(app.getPath('userData'), 'live-telemetry.json');
+  return path.join(REAL_USER_DATA_DIR, 'live-telemetry.json');
 }
 
-async function hasGoogleSessionCookies() {
-  try {
-    const ses = session.fromPartition(GOOGLE_SYNC_PARTITION);
-    const cookies = await ses.cookies.get({ domain: '.google.com' });
-    return cookies.some((c) => ['SID', 'HSID', 'SSID', '__Secure-1PSID', '__Secure-3PSID'].includes(c.name));
-  } catch (_) {
-    return false;
+function findExtensionFolder() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'chrome-extension'),
+    path.join(process.resourcesPath || '', 'chrome-extension'),
+    path.join(__dirname, 'chrome-extension')
+  ];
+  for (const p of candidates) {
+    try {
+      if (p && fs.existsSync(p) && fs.statSync(p).isDirectory()) return p;
+    } catch (_) {}
   }
+  return null;
 }
 
 function sendLiveSyncPayload(payload) {
@@ -632,151 +642,156 @@ function sendLiveSyncPayload(payload) {
   }
 }
 
-function injectLiveSyncBarAndRead(win) {
-  if (!win || win.isDestroyed()) return;
-  const currentUrl = win.webContents.getURL() || '';
-  const js = `
-    (function() {
-      try {
-        if (!document.getElementById('catnip-live-sync-bar')) {
-          const bar = document.createElement('div');
-          bar.id = 'catnip-live-sync-bar';
-          bar.style.cssText = 'position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#0b1220ee;color:#f1f5f9;border:1.5px solid #34f5b5;border-radius:999px;padding:6px 12px;display:flex;gap:6px;align-items:center;font-family:Segoe UI,sans-serif;font-size:12px;box-shadow:0 8px 28px rgba(0,0,0,0.6);';
-          const tabs = [
-            ['💎 Credits', 'https://one.google.com/ai/credits'],
-            ['🎬 Flow', 'https://labs.google/fx/tools/flow'],
-            ['🚀 AGY', 'https://antigravity.google/docs/plans'],
-            ['✨ Gemini', 'https://gemini.google.com'],
-            ['📓 NB-LM', 'https://notebooklm.google.com'],
-            ['🔑 AI Studio', 'https://aistudio.google.com']
-          ];
-          bar.innerHTML = '<span style="color:#34f5b5;font-weight:800;margin-right:4px">🐱 Live Sync</span>' +
-            tabs.map(([lbl, u]) => '<a href="' + u + '" style="color:#e2e8f0;text-decoration:none;background:#1e293b;padding:4px 8px;border-radius:999px;font-weight:700">' + lbl + '</a>').join('');
-          document.body.appendChild(bar);
-        }
-        return (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 16000);
-      } catch (e) { return ''; }
-    })();
-  `;
-  win.webContents.executeJavaScript(js, true).then((text) => {
-    if (text && text.length > 20) {
-      sendLiveSyncPayload({
-        source: 'google_session',
-        sourceLabel: '🟢 Google Live Sync',
-        url: currentUrl,
-        text,
-        timestamp: Date.now()
-      });
-    }
-  }).catch(() => {});
+function looksLikeGoogleQuotaText(txt) {
+  if (!txt || txt.length < 15 || txt.length > 40000) return false;
+  return /(ai credits|credits remaining|credit|quota|gemini|antigravity|notebooklm|flow|whisk|veo|resets in|reached your limit|429|resource_exhausted|เหลือ|โควต้า|รีเซ็ต)/i.test(txt);
 }
 
-function openGoogleSyncWindow(startUrl) {
+function armClipboardSync(durationMs = 300000) {
+  clipboardWatchUntil = Date.now() + durationMs;
+  try {
+    lastClipboardText = clipboard.readText() || '';
+  } catch (_) {
+    lastClipboardText = '';
+  }
+  if (!clipboardTimer) {
+    clipboardTimer = setInterval(() => {
+      if (Date.now() > clipboardWatchUntil) {
+        clearInterval(clipboardTimer);
+        clipboardTimer = null;
+        return;
+      }
+      try {
+        const txt = (clipboard.readText() || '').trim();
+        if (txt && txt !== lastClipboardText) {
+          lastClipboardText = txt;
+          if (looksLikeGoogleQuotaText(txt)) {
+            sendLiveSyncPayload({
+              source: 'clipboard_browser',
+              sourceLabel: '🟢 Real Browser Clipboard Sync',
+              url: 'https://one.google.com/ai/credits',
+              text: txt.slice(0, 18000),
+              timestamp: Date.now()
+            });
+          }
+        }
+      } catch (_) {}
+    }, 1200);
+  }
+  return { armedUntil: clipboardWatchUntil };
+}
+
+function startBrowserSyncBridge() {
+  if (browserSyncServer) return;
+  try {
+    browserSyncServer = http.createServer((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            app: 'catnip-quota-jar',
+            version: '1.8.2',
+            pct: liveTraySummary.pct,
+            lastExtensionSyncAt
+          })
+        );
+        return;
+      }
+
+      if (req.method === 'POST' && req.url === '/sync') {
+        let body = '';
+        let tooLarge = false;
+        req.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 65536) {
+            tooLarge = true;
+            req.destroy();
+          }
+        });
+        req.on('end', () => {
+          if (tooLarge) return;
+          try {
+            const parsed = JSON.parse(body || '{}');
+            const text = String(parsed.text || '').trim().slice(0, 18000);
+            const url = String(parsed.url || 'https://one.google.com/ai/credits').slice(0, 500);
+            const sourceLabel = String(parsed.sourceLabel || '🟢 Chrome/Edge Live Extension').slice(0, 80);
+            if (text.length >= 10) {
+              lastExtensionSyncAt = Date.now();
+              sendLiveSyncPayload({
+                source: 'chrome_extension',
+                sourceLabel,
+                url,
+                text,
+                timestamp: lastExtensionSyncAt
+              });
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: true, receivedAt: lastExtensionSyncAt || Date.now(), pct: liveTraySummary.pct }));
+          } catch (_) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+          }
+        });
+        return;
+      }
+
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'not_found' }));
+    });
+
+    browserSyncServer.on('error', () => {
+      // If port 47821 is busy, fail silently without crashing the app
+      browserSyncServer = null;
+    });
+
+    // Strictly loopback 127.0.0.1 only — never exposed on LAN and avoids Windows Firewall prompts
+    browserSyncServer.listen(browserSyncPort, '127.0.0.1');
+  } catch (_) {
+    browserSyncServer = null;
+  }
+}
+
+function openRealBrowserSync(startUrl) {
   const targetUrl =
     typeof startUrl === 'string' && startUrl.startsWith('https://')
       ? startUrl
       : 'https://one.google.com/ai/credits';
-
-  if (googleSyncWindow && !googleSyncWindow.isDestroyed()) {
-    googleSyncWindow.show();
-    googleSyncWindow.focus();
-    googleSyncWindow.loadURL(targetUrl, { userAgent: CHROME_DESKTOP_UA }).catch(() => {});
-    return true;
-  }
-
-  googleSyncWindow = new BrowserWindow({
-    width: 1020,
-    height: 740,
-    title: '🐱 Catnip Live Google Sync — ล็อกอินครั้งเดียว ดึงโควต้าจริงอัตโนมัติ',
-    autoHideMenuBar: true,
-    webPreferences: {
-      partition: GOOGLE_SYNC_PARTITION,
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-
-  googleSyncWindow.webContents.setUserAgent(CHROME_DESKTOP_UA);
-  let pollTimer = null;
-
-  googleSyncWindow.webContents.on('did-finish-load', () => {
-    injectLiveSyncBarAndRead(googleSyncWindow);
-  });
-  googleSyncWindow.webContents.on('did-navigate-in-page', () => {
-    setTimeout(() => injectLiveSyncBarAndRead(googleSyncWindow), 1200);
-  });
-
-  pollTimer = setInterval(() => {
-    if (!googleSyncWindow || googleSyncWindow.isDestroyed()) {
-      clearInterval(pollTimer);
-      return;
-    }
-    injectLiveSyncBarAndRead(googleSyncWindow);
-  }, 3500);
-
-  googleSyncWindow.on('closed', () => {
-    if (pollTimer) clearInterval(pollTimer);
-    googleSyncWindow = null;
-  });
-
-  googleSyncWindow.loadURL(targetUrl, { userAgent: CHROME_DESKTOP_UA }).catch(() => {});
-  return true;
+  armClipboardSync(300000);
+  try {
+    shell.openExternal(targetUrl);
+  } catch (_) {}
+  return { ok: true, targetUrl, clipboardArmed: true, bridgePort: browserSyncPort };
 }
 
-function scrapeHiddenGooglePage(url, timeoutMs = 11000) {
-  return new Promise((resolve) => {
-    let settled = false;
-    let win = null;
-    const done = (text) => {
-      if (settled) return;
-      settled = true;
-      try {
-        if (win && !win.isDestroyed()) win.destroy();
-      } catch (_) {}
-      resolve({ url, text: text || '' });
-    };
+function openGoogleSyncWindow(startUrl) {
+  // Google blocks sign-in inside embedded Electron WebViews ("This browser or app may not be secure").
+  // Always open in the user's real Chrome / Edge browser with Smart Clipboard + Extension Live Bridge!
+  return openRealBrowserSync(startUrl);
+}
 
-    const timer = setTimeout(() => done(''), timeoutMs);
-    try {
-      win = new BrowserWindow({
-        show: false,
-        width: 1024,
-        height: 720,
-        webPreferences: {
-          partition: GOOGLE_SYNC_PARTITION,
-          contextIsolation: true,
-          nodeIntegration: false
-        }
-      });
-      win.webContents.setUserAgent(CHROME_DESKTOP_UA);
-      win.webContents.on('did-finish-load', () => {
-        setTimeout(() => {
-          if (settled || !win || win.isDestroyed()) return;
-          win.webContents
-            .executeJavaScript('(document.body && document.body.innerText ? document.body.innerText : "").slice(0, 14000)', true)
-            .then((txt) => {
-              clearTimeout(timer);
-              done(String(txt || ''));
-            })
-            .catch(() => {
-              clearTimeout(timer);
-              done('');
-            });
-        }, 2200);
-      });
-      win.webContents.on('did-fail-load', () => {
-        clearTimeout(timer);
-        done('');
-      });
-      win.loadURL(url, { userAgent: CHROME_DESKTOP_UA }).catch(() => {
-        clearTimeout(timer);
-        done('');
-      });
-    } catch (_) {
-      clearTimeout(timer);
-      done('');
-    }
-  });
+function getBrowserSyncStatus() {
+  const extensionDir = findExtensionFolder();
+  const extensionConnected = lastExtensionSyncAt > 0 && Date.now() - lastExtensionSyncAt < 30 * 60 * 1000;
+  return {
+    bridgeRunning: Boolean(browserSyncServer),
+    bridgePort: browserSyncPort,
+    extensionConnected,
+    lastExtensionSyncAt,
+    clipboardWatchActive: Date.now() < clipboardWatchUntil,
+    extensionDir: extensionDir || ''
+  };
 }
 
 function probeGeminiApiLive(apiKey) {
@@ -940,39 +955,52 @@ ipcMain.handle('catnip:update-tray-status', (_event, info) => {
   return true;
 });
 
-ipcMain.handle('catnip:open-google-sync', (_event, url) => openGoogleSyncWindow(url));
+ipcMain.handle('catnip:open-google-sync', (_event, url) => openRealBrowserSync(url));
+
+ipcMain.handle('catnip:get-browser-sync-status', () => getBrowserSyncStatus());
+
+ipcMain.handle('catnip:open-extension-folder', async () => {
+  const dir = findExtensionFolder();
+  if (!dir) return { ok: false, error: 'ไม่พบโฟลเดอร์ chrome-extension' };
+  const errMsg = await shell.openPath(dir);
+  return { ok: !errMsg, path: dir, error: errMsg || '' };
+});
+
+ipcMain.handle('catnip:arm-clipboard-sync', (_event, durationMs) => {
+  return armClipboardSync(typeof durationMs === 'number' && durationMs > 0 ? durationMs : 300000);
+});
+
+ipcMain.handle('catnip:sync-clipboard-now', () => {
+  try {
+    const txt = (clipboard.readText() || '').trim();
+    if (!txt) return { ok: false, reason: 'empty' };
+    lastClipboardText = txt;
+    return { ok: true, text: txt.slice(0, 18000) };
+  } catch (e) {
+    return { ok: false, reason: e.message || 'clipboard_error' };
+  }
+});
 
 ipcMain.handle('catnip:google-session-status', async () => {
-  const signedIn = await hasGoogleSessionCookies();
-  return { signedIn };
+  const st = getBrowserSyncStatus();
+  return { signedIn: st.extensionConnected, ...st };
 });
 
 ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   const apiKey = String(opts?.apiKey || '').trim();
-  const includeGoogleWeb = opts?.includeGoogleWeb !== false;
   const local = scanLocalTelemetry();
-  const signedIn = await hasGoogleSessionCookies();
+  const bridgeSt = getBrowserSyncStatus();
   const rawTexts = [...local.rawTexts];
   const sources = [...local.sources];
+
+  if (bridgeSt.extensionConnected) {
+    sources.push('Chrome/Edge Live Extension');
+  }
 
   // Probe Gemini API live (free metadata check) when key is present
   const apiProbe = apiKey ? await probeGeminiApiLive(apiKey) : null;
   if (apiProbe) {
     sources.push(apiProbe.ok ? `Gemini API (${apiProbe.latencyMs}ms)` : `Gemini API (HTTP ${apiProbe.status || 'ERR'})`);
-  }
-
-  // If user signed into Google inside the persistent Electron session, silently refresh official pages!
-  if (includeGoogleWeb && signedIn) {
-    const pages = await Promise.all([
-      scrapeHiddenGooglePage('https://one.google.com/ai/credits', 10000),
-      scrapeHiddenGooglePage('https://labs.google/fx/tools/flow', 10000)
-    ]);
-    for (const pg of pages) {
-      if (pg.text && pg.text.length > 30) {
-        rawTexts.push(pg);
-      }
-    }
-    sources.push('Google Live Session');
   }
 
   // Also try local `agy` CLI usage output non-blockingly if installed
@@ -989,7 +1017,8 @@ ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   return {
     ok: true,
     syncedAt: Date.now(),
-    signedIn,
+    signedIn: bridgeSt.extensionConnected,
+    bridgeStatus: bridgeSt,
     sources,
     rawTexts,
     apiProbe,
@@ -1284,6 +1313,10 @@ app.on('before-quit', () => {
   isQuitting = true;
   closeScreensaver();
   if (idleMonitorTimer) clearInterval(idleMonitorTimer);
+  if (clipboardTimer) clearInterval(clipboardTimer);
+  if (browserSyncServer) {
+    try { browserSyncServer.close(); } catch (_) {}
+  }
   if (telemetryWatcher) {
     try { telemetryWatcher.close(); } catch (_) {}
   }
@@ -1317,6 +1350,7 @@ app.whenReady().then(() => {
   }
   createTray();
   startTelemetryFileWatcher();
+  startBrowserSyncBridge();
   startIdleMonitor();
 });
 
