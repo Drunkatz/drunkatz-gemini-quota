@@ -52,13 +52,16 @@ import com.catnip.quota.ui.catnip.CatnipCatJarArtwork
 import com.catnip.quota.ui.components.MaewmaoCreditPill
 import com.catnip.quota.ui.theme.CatnipColors
 import com.catnip.quota.ui.theme.ratioColor
+import com.catnip.quota.update.OtaUpdateState
 import com.catnip.quota.widget.CatnipWidgetSize
 
 @Composable
 fun HomeJarScreen(
     state: QuotaDashboardState,
+    otaState: OtaUpdateState = OtaUpdateState(),
     hasOverlayPermission: Boolean,
     hasPinnedWidget: Boolean,
+    onStartOtaInstall: () -> Unit = {},
     onSelectWidgetBgStyle: (WidgetBgStyle) -> Unit,
     onPinWidget: (CatnipWidgetSize) -> Unit,
     onToggleOverlay: () -> Unit,
@@ -93,6 +96,64 @@ fun HomeJarScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // GitHub OTA Auto-Update Banner (appears automatically when a newer release exists on GitHub!)
+        if (otaState.hasUpdate || otaState.downloading) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(CatnipColors.BgCard)
+                        .border(1.5.dp, CatnipColors.CatnipCyan, RoundedCornerShape(20.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "🚀 มีเวอร์ชันใหม่ v${otaState.latestVersion} บน GitHub! (ปัจจุบัน v${otaState.currentVersion})",
+                        color = CatnipColors.CatnipCyan,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    if (otaState.releaseNotesTh.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = otaState.releaseNotesTh.take(200),
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 11.sp
+                        )
+                    }
+                    if (otaState.downloading) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { otaState.downloadProgress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                            color = CatnipColors.CatnipMint,
+                            trackColor = CatnipColors.BgCardElevated
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(otaState.statusMessage, color = CatnipColors.CatnipMint, fontSize = 11.sp)
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = onStartOtaInstall,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CatnipColors.CatnipCyan,
+                                contentColor = Color(0xFF042219)
+                            )
+                        ) {
+                            val btnText = if (otaState.downloadedApkPath != null) {
+                                "📦 ติดตั้ง v${otaState.latestVersion} ทันที"
+                            } else {
+                                "⬇️ อัปเดตเป็น v${otaState.latestVersion} อัตโนมัติ (GitHub OTA)"
+                            }
+                            Text(btnText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+        }
+
         // Realtime Live Sync Status Bar
         item {
             Column(

@@ -5,6 +5,7 @@ const os = require('os');
 const http = require('http');
 const https = require('https');
 const { exec, execFile } = require('child_process');
+const otaUpdater = require('./ota-updater');
 
 const IS_NATIVE_SCR_MODE = process.argv.includes('--native-screensaver');
 const OPEN_SS_SETTINGS_ON_START = process.argv.includes('--open-screensaver-settings');
@@ -294,6 +295,20 @@ function rebuildTrayMenu() {
       label: '🌐 ซิงค์จาก Chrome / Edge จริง (ไม่ติดบล็อก Google!)',
       click: () => {
         openRealBrowserSync('https://one.google.com/ai/credits');
+      }
+    },
+    {
+      label: '🚀 ตรวจอัปเดตอัตโนมัติ (GitHub OTA)',
+      click: async () => {
+        const st = await runOtaCheck(false);
+        showWindowClean();
+        mainWindow?.webContents.send('catnip:command', 'open_screensaver_settings');
+        if (st && st.hasUpdate) {
+          sendLockScreenAlert({
+            title: `🚀 มีเวอร์ชันใหม่ v${st.latestVersion} พร้อมอัปเดต!`,
+            body: 'กดปุ่ม "⬇️ อัปเดตอัตโนมัติ (Fast OTA)" ในหน้าตั้งค่าเพื่ออัปเดตใน 3 วินาที!'
+          });
+        }
       }
     },
     {
@@ -1360,6 +1375,122 @@ ipcMain.handle('catnip:get-windows-scr-status', () => getWindowsScrStatus());
 ipcMain.handle('catnip:register-windows-scr', (_event, timeoutMinutes) => registerNativeWindowsScr(timeoutMinutes));
 ipcMain.handle('catnip:open-windows-scr-settings', () => openWindowsScreenSaverSettings());
 
+let otaState = {
+  currentVersion: app.getVersion(),
+  latestVersion: app.getVersion(),
+  hasUpdate: false,
+  checking: false,
+  downloading: false,
+  progress: 0,
+  releaseNotesTh: '',
+  asarUrl: '',
+  asarSha256: '',
+  scrUrl: '',
+  scrSha256: '',
+  installerUrl: otaUpdater.RELEASES_PAGE_URL,
+  releaseUrl: otaUpdater.RELEASES_PAGE_URL,
+  message: ''
+};
+
+function emitOtaState() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.webContents.send('catnip:ota-status', otaState);
+    } catch (_) {}
+  }
+}
+
+async function runOtaCheck(silent = false) {
+  if (otaState.checking || otaState.downloading) return otaState;
+  otaState = {
+    ...otaState,
+    currentVersion: app.getVersion(),
+    checking: true,
+    message: silent ? otaState.message : '⏳ กำลังเช็กเวอร์ชันล่าสุดจาก GitHub...'
+  };
+  emitOtaState();
+  try {
+    const res = await otaUpdater.checkForUpdate(app.getVersion());
+    otaState = {
+      ...otaState,
+      ...res,
+      checking: false,
+      downloading: false
+    };
+    emitOtaState();
+    if (silent && otaState.hasUpdate) {
+      sendLockScreenAlert({
+        title: `🚀 Catnip Quota Jar v${otaState.latestVersion} พร้อมอัปเดต!`,
+        body: 'พบเวอร์ชันใหม่บน GitHub — กดปุ่ม "⬇️ อัปเดตอัตโนมัติ (Fast OTA)" ในแอปเพื่ออัปเดตได้ทันที!'
+      });
+    }
+  } catch (e) {
+    otaState = {
+      ...otaState,
+      checking: false,
+      message: '⚠️ เช็กอัปเดตจาก GitHub ไม่สำเร็จ'
+    };
+    emitOtaState();
+  }
+  return otaState;
+}
+
+async function runOtaInstall() {
+  if (otaState.downloading) return { ok: false, error: 'already_downloading' };
+  if (!otaState.hasUpdate || !otaState.asarUrl) {
+    await runOtaCheck(false);
+    if (!otaState.hasUpdate) return { ok: false, error: 'up_to_date' };
+  }
+  otaState = {
+    ...otaState,
+    downloading: true,
+    progress: 0.05,
+    message: `⬇️ กำลังดาวน์โหลดอัปเดต v${otaState.latestVersion} จาก GitHub...`
+  };
+  emitOtaState();
+  try {
+    const res = await otaUpdater.applyWindowsFastOtaUpdate({
+      asarUrl: otaState.asarUrl,
+      asarSha256: otaState.asarSha256,
+      scrUrl: otaState.scrUrl,
+      scrSha256: otaState.scrSha256,
+      appExecPath: process.execPath,
+      resourcesPath: process.resourcesPath,
+      releaseUrl: otaState.releaseUrl,
+      onProgress: (p, msg) => {
+        otaState = { ...otaState, progress: p, message: msg || otaState.message };
+        emitOtaState();
+      }
+    });
+    if (res && res.ok && res.restarting) {
+      setTimeout(() => {
+        isQuitting = true;
+        app.quit();
+      }, 600);
+      return res;
+    }
+    otaState = {
+      ...otaState,
+      downloading: false,
+      message: res?.error || '⚠️ ไม่สามารถติดตั้ง Fast OTA ได้ ลองเปิดหน้า GitHub Release แทน'
+    };
+    emitOtaState();
+    return res;
+  } catch (e) {
+    otaState = {
+      ...otaState,
+      downloading: false,
+      message: `⚠️ โหลดอัปเดตไม่สำเร็จ: ${e.message || 'ลองใหม่อีกครั้ง'}`
+    };
+    emitOtaState();
+    return { ok: false, error: e.message || 'ota_error' };
+  }
+}
+
+ipcMain.handle('catnip:ota-get-state', () => otaState);
+ipcMain.handle('catnip:ota-check', (_event, silent) => runOtaCheck(Boolean(silent)));
+ipcMain.handle('catnip:ota-install', () => runOtaInstall());
+
 if (!IS_NATIVE_SCR_MODE) {
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
@@ -1419,6 +1550,8 @@ app.whenReady().then(() => {
   startTelemetryFileWatcher();
   startBrowserSyncBridge();
   startIdleMonitor();
+  // Quiet automatic GitHub OTA check 10 seconds after startup
+  setTimeout(() => runOtaCheck(true), 10000);
 });
 
 app.on('window-all-closed', () => {

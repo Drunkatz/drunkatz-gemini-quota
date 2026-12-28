@@ -49,10 +49,13 @@ import com.catnip.quota.ui.screens.HomeJarScreen
 import com.catnip.quota.ui.screens.QuotasDetailScreen
 import com.catnip.quota.ui.theme.CatnipColors
 import com.catnip.quota.ui.theme.CatnipQuotaTheme
+import com.catnip.quota.update.GitHubOtaUpdater
+import com.catnip.quota.update.OtaUpdateState
 import com.catnip.quota.voice.VoiceAssistantController
 import com.catnip.quota.widget.CatnipWidgetSize
 import com.catnip.quota.widget.CatnipWidgetUpdater
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -65,6 +68,92 @@ class MainActivity : ComponentActivity() {
     private var hasOverlayPerm by mutableStateOf(false)
     private var hasPinnedWidgetState by mutableStateOf(false)
     private var activeTabState by mutableIntStateOf(0)
+    private var otaState by mutableStateOf(OtaUpdateState())
+
+    private fun checkForOtaUpdate(silent: Boolean = false) {
+        if (otaState.checking || otaState.downloading) return
+        val (curVer, curCode) = GitHubOtaUpdater.getInstalledVersion(this)
+        otaState = otaState.copy(
+            currentVersion = curVer,
+            currentVersionCode = curCode,
+            checking = true,
+            statusMessage = if (silent) otaState.statusMessage else "⏳ กำลังเช็กเวอร์ชันล่าสุดจาก GitHub..."
+        )
+        lifecycleScope.launch {
+            val res = GitHubOtaUpdater.checkForUpdate(this@MainActivity)
+            otaState = res.copy(
+                downloadedApkPath = otaState.downloadedApkPath?.takeIf { File(it).exists() && res.latestVersion == otaState.latestVersion }
+            )
+            if (!silent && res.statusMessage.isNotBlank()) {
+                Toast.makeText(this@MainActivity, res.statusMessage, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun startOtaDownloadAndInstall() {
+        val cur = otaState
+        if (cur.downloading) return
+        // If APK was already downloaded (e.g. returning from Unknown Sources permission screen), install immediately!
+        val cached = cur.downloadedApkPath?.let { File(it) }?.takeIf { it.exists() }
+        if (cached != null) {
+            handleApkInstallLaunch(cached)
+            return
+        }
+        if (cur.apkUrl.isBlank()) {
+            checkForOtaUpdate(silent = false)
+            return
+        }
+        otaState = cur.copy(
+            downloading = true,
+            downloadProgress = 0f,
+            statusMessage = "⬇️ กำลังดาวน์โหลด Catnip Quota Jar v${cur.latestVersion} จาก GitHub..."
+        )
+        lifecycleScope.launch {
+            val result = GitHubOtaUpdater.downloadApk(
+                context = this@MainActivity,
+                apkUrl = cur.apkUrl,
+                expectedSha256 = cur.expectedSha256,
+                onProgress = { pct ->
+                    runOnUiThread {
+                        otaState = otaState.copy(
+                            downloadProgress = pct,
+                            statusMessage = "⬇️ กำลังดาวน์โหลด v${cur.latestVersion} (${(pct * 100).toInt()}%)..."
+                        )
+                    }
+                }
+            )
+            result.onSuccess { apkFile ->
+                otaState = otaState.copy(
+                    downloading = false,
+                    downloadProgress = 1f,
+                    downloadedApkPath = apkFile.absolutePath,
+                    statusMessage = "✅ ดาวน์โหลดเสร็จแล้ว กำลังเปิดหน้าติดตั้ง..."
+                )
+                handleApkInstallLaunch(apkFile)
+            }.onFailure { err ->
+                otaState = otaState.copy(
+                    downloading = false,
+                    statusMessage = "⚠️ โหลดอัปเดตไม่สำเร็จ: ${err.message ?: "ลองใหม่อีกครั้ง"}"
+                )
+                Toast.makeText(this@MainActivity, otaState.statusMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun handleApkInstallLaunch(apkFile: File) {
+        when (GitHubOtaUpdater.launchApkInstaller(this, apkFile)) {
+            GitHubOtaUpdater.InstallLaunchResult.LAUNCHED -> {
+                otaState = otaState.copy(statusMessage = "📦 เปิดหน้าติดตั้ง v${otaState.latestVersion} แล้ว กดปุ่ม \"อัปเดต\" ได้เลย!")
+            }
+            GitHubOtaUpdater.InstallLaunchResult.NEED_UNKNOWN_SOURCES_PERMISSION -> {
+                otaState = otaState.copy(statusMessage = "⚙️ กรุณาเปิดสิทธิ์ \"ติดตั้งแอปที่ไม่รู้จัก\" 1 ครั้ง แล้วกลับมาแตะปุ่มติดตั้งอีกครั้งครับ")
+                Toast.makeText(this, "กรุณาอนุญาต \"ติดตั้งแอปที่ไม่รู้จัก\" 1 ครั้ง แล้วแตะปุ่มอัปเดตอีกครั้งครับ", Toast.LENGTH_LONG).show()
+            }
+            GitHubOtaUpdater.InstallLaunchResult.FAILED -> {
+                otaState = otaState.copy(statusMessage = "⚠️ เปิดตัวติดตั้งไม่ได้ ลองกดเปิดหน้า GitHub Release ด้านล่างแทนครับ")
+            }
+        }
+    }
 
     private val overlayPermLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -127,6 +216,7 @@ class MainActivity : ComponentActivity() {
             FloatingCatnipService.start(this)
         }
         handleVoiceTriggerIntent(intent)
+        checkForOtaUpdate(silent = true)
 
         setContent {
             CatnipQuotaTheme {
@@ -167,8 +257,10 @@ class MainActivity : ComponentActivity() {
                         when (activeTabState) {
                             0 -> HomeJarScreen(
                                 state = state,
+                                otaState = otaState,
                                 hasOverlayPermission = hasOverlayPerm,
                                 hasPinnedWidget = hasPinnedWidgetState,
+                                onStartOtaInstall = { startOtaDownloadAndInstall() },
                                 onSelectWidgetBgStyle = { style ->
                                     repository.setWidgetBgStyle(style)
                                     Toast.makeText(
@@ -247,6 +339,12 @@ class MainActivity : ComponentActivity() {
 
                             3 -> AccountSyncScreen(
                                 state = state,
+                                otaState = otaState,
+                                onCheckOtaUpdate = { checkForOtaUpdate(silent = false) },
+                                onStartOtaInstall = { startOtaDownloadAndInstall() },
+                                onOpenOtaReleasePage = { url ->
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                },
                                 onPickDeviceGoogleAccount = { launchGoogleAccountPicker() },
                                 onSelectPlanTier = { tier -> repository.selectPlanTier(tier) },
                                 onTogglePoolEnabled = { poolId -> repository.togglePoolEnabled(poolId) },

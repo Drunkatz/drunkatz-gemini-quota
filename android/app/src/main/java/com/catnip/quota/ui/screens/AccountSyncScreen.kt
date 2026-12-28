@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -39,10 +40,15 @@ import androidx.compose.ui.unit.sp
 import com.catnip.quota.model.GooglePlanTier
 import com.catnip.quota.model.QuotaDashboardState
 import com.catnip.quota.ui.theme.CatnipColors
+import com.catnip.quota.update.OtaUpdateState
 
 @Composable
 fun AccountSyncScreen(
     state: QuotaDashboardState,
+    otaState: OtaUpdateState = OtaUpdateState(),
+    onCheckOtaUpdate: () -> Unit = {},
+    onStartOtaInstall: () -> Unit = {},
+    onOpenOtaReleasePage: (String) -> Unit = {},
     onPickDeviceGoogleAccount: () -> Unit,
     onSelectPlanTier: (GooglePlanTier) -> Unit,
     onTogglePoolEnabled: (String) -> Unit,
@@ -84,6 +90,78 @@ fun AccountSyncScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // GitHub OTA Auto-Update Card
+        item {
+            SectionCard(title = "🚀 อัปเดตแอปอัตโนมัติ (GitHub OTA Auto-Update)") {
+                Text(
+                    text = "เวอร์ชันปัจจุบัน: v${otaState.currentVersion} (build ${otaState.currentVersionCode})" +
+                        if (otaState.latestVersion.isNotBlank()) " • ล่าสุดบน GitHub: v${otaState.latestVersion}" else "",
+                    color = if (otaState.hasUpdate) CatnipColors.CatnipCyan else CatnipColors.CatnipMint,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (otaState.statusMessage.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(otaState.statusMessage, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                }
+                if (otaState.hasUpdate && otaState.releaseNotesTh.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(otaState.releaseNotesTh.take(260), color = CatnipColors.TextSecondary, fontSize = 11.sp)
+                }
+                if (otaState.downloading) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { otaState.downloadProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                        color = CatnipColors.CatnipMint,
+                        trackColor = CatnipColors.BgCardElevated
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onCheckOtaUpdate,
+                        enabled = !otaState.checking && !otaState.downloading,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            if (otaState.checking) "⏳ กำลังเช็ก..." else "🔄 ตรวจอัปเดต",
+                            color = CatnipColors.CatnipCyan,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (otaState.hasUpdate) {
+                        Button(
+                            onClick = onStartOtaInstall,
+                            enabled = !otaState.downloading,
+                            modifier = Modifier.weight(1.2f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CatnipColors.CatnipMint,
+                                contentColor = Color(0xFF042219)
+                            )
+                        ) {
+                            Text(
+                                if (otaState.downloadedApkPath != null) "📦 ติดตั้งทันที" else "⬇️ อัปเดตเลย (OTA)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onOpenOtaReleasePage(otaState.releaseUrl) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("🌐 GitHub Releases", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         // 0. Live Realtime Google Sync Card
         item {
             SectionCard(title = "⚡ ซิงค์โควต้าจริงแบบ Realtime (Google Live Sync)") {

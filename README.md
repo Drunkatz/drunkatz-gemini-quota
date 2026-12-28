@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.8.3) 🐱🌿📌
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync (ซิงค์จาก Chrome/Edge จริง + Antigravity `Gemini Models` 2 รอบเป๊ะ!) + Windows Screen Saver แท้ (`.scr`) — Android APK & Windows Desktop**
+# Catnip Quota Jar (v1.9.0) 🐱🌿🚀
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment พร้อมระบบ GitHub OTA Auto-Update ในตัว (Android + Windows) + Chrome/Edge Live Sync + Windows Screen Saver แท้ (`.scr`)**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,18 +10,23 @@
   <img src="docs/assets/catnip_poster_v182_en.jpg" alt="Catnip Quota Jar v1.8.2 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.8.3 — แก้ตำแหน่งแมวลอย + แก้หน้าต่างขยายออกข้าง Windows + แก้ซิงค์โควต้า AGY `Gemini Models` เป๊ะ! 🎯)
-- 💻 **Windows Desktop Installer (`v1.8.3 .exe`, 81 MB — แถม Chrome/Edge Auto-Sync Extension + `CatnipQuota.scr` ครบชุด!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1XXUu7E1jg-iT44LCTCKTKSZUA3Era1Ey/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.3)
-- 📱 **Android APK (`v1.8.3`, 12 MB — Signed Release, แก้ตำแหน่งแมวลอย + ซิงค์ AGY `Gemini Models` + Lock Screen Widget)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.3.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1knGkhIDULjW9myZ-eN_tiLylCNtlCkoE/view)
+## ดาวน์โหลดทันที (v1.9.0 — GitHub OTA Auto-Update ทั้ง Android & Windows! 🚀🔄✨)
+- 💻 **Windows Desktop Installer (`v1.9.0 .exe`, 81 MB — ลงครั้งเดียว เวอร์ชันต่อไปอัปเดต Fast OTA ใน 3 วิ!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1ppgdMCOi0QZ57iJYwh1qytIdo0FxNwBG/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.0)
+- 📱 **Android APK (`v1.9.0`, 12 MB — ลงครั้งเดียว เวอร์ชันต่อไปกดอัปเดตผ่าน GitHub OTA ในแอปได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.9.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1Dg02y_1I5YmGSxCgYSH5yp2pGpgAP7H7/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.8.2+` (ล่าสุด!)**:
+- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.8.2+`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v182_th.jpg) • [Google Drive](https://drive.google.com/file/d/1Z9znnCUPvz4GAAZYGNcVrIa69Va9mzHk/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v182_en.jpg) • [Google Drive](https://drive.google.com/file/d/1cV55gSV0wU-Sw1S374rjlnd4O6DH8sbt/view)
-- 🏷️ **หน้า Release Notes**: [v1.8.3 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.3)
+- 🏷️ **หน้า Release Notes**: [v1.9.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.0)
 
 ---
+
+## มีอะไรใหม่ใน v1.9.0 (GitHub OTA Auto-Update ทั้ง Android & Windows! 🚀🔄)
+- 🚀 **ระบบเช็กและอัปเดตอัตโนมัติผ่าน GitHub (`releases/ota-manifest.json` + Fallback GitHub API)**:
+  - **📱 Android In-App OTA**: เช็กอัปเดตเงียบๆ อัตโนมัติตอนเปิดแอป (หรือกดปุ่ม `🔄 ตรวจอัปเดต` ในแท็บบัญชี/ซิงค์) — เมื่อมีเวอร์ชันใหม่จะขึ้นแบนเนอร์พร้อมแถบโหลด `%`, ตรวจความถูกต้องด้วย **SHA-256** และเปิดหน้าติดตั้ง APK ของระบบผ่าน `FileProvider` ให้กดอัปเดตได้ใน **1 แตะ** (ข้อมูลโควต้าและการตั้งค่าเดิมอยู่ครบ!)
+  - **💻 Windows Fast Delta OTA (~468 KB, อัปเดตเสร็จใน 3 วินาที!)**: เช็กอัปเดตอัตโนมัติหลังเปิดแอป 10 วินาที (หรือคลิกขวา System Tray → `🚀 ตรวจอัปเดตอัตโนมัติ`) — โหลดเฉพาะแพ็กเกจ `app.asar` + `CatnipQuota.scr` พร้อมตรวจ **SHA-256**, สลับไฟล์แบบมี Backup กันพัง และรีสตาร์ทแอปให้เองอัตโนมัติ ไม่ต้องโหลดตัวติดตั้ง 81 MB ใหม่ทุกรอบและไม่เด้งถามสิทธิ์ Admin!
 
 ## มีอะไรใหม่ใน v1.8.3 (แก้บั๊ก 3 จุดสำคัญทั้ง Windows & Android!)
 - 📍 **แก้แมวลอยกลับตำแหน่งเดิมเป๊ะ (ทั้ง Windows + Android)**:

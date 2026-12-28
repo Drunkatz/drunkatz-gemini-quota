@@ -391,6 +391,41 @@
     let editingPoolId = null;
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
+    let otaStatus = {
+      currentVersion: '1.9.0',
+      latestVersion: '1.9.0',
+      hasUpdate: false,
+      checking: false,
+      downloading: false,
+      progress: 0,
+      releaseNotesTh: '',
+      releaseUrl: 'https://github.com/Drunkatz/drunkatz-gemini-quota/releases',
+      message: ''
+    };
+
+    async function refreshOtaState() {
+      if (!isElectron || !window.catnipDesktop.otaGetState) return;
+      try {
+        const st = await window.catnipDesktop.otaGetState();
+        if (st) {
+          otaStatus = { ...otaStatus, ...st };
+          render();
+        }
+      } catch (_) {}
+    }
+
+    async function checkOtaFromUi() {
+      if (!isElectron || !window.catnipDesktop.otaCheck) return;
+      await window.catnipDesktop.otaCheck(false);
+    }
+
+    async function installOtaFromUi() {
+      if (!isElectron || !window.catnipDesktop.otaInstall) return;
+      const res = await window.catnipDesktop.otaInstall();
+      if (res && !res.ok && res.fallbackUrl && window.catnipDesktop.openExternal) {
+        window.catnipDesktop.openExternal(res.fallbackUrl);
+      }
+    }
 
     async function refreshWindowsScrStatus() {
       if (!isElectron || !window.catnipDesktop.getWindowsScrStatus) return;
@@ -1284,7 +1319,25 @@
       const body = document.getElementById('scroll-body');
 
       if (activeTab === 'ADVISOR') {
+        const otaBannerHtml = (otaStatus.hasUpdate || otaStatus.downloading) ? `
+          <div class="card" style="border-color:rgba(34,211,238,0.75);padding:10px 12px;background:rgba(14,26,48,0.95);">
+            <div style="font-size:12px;font-weight:800;color:var(--cyan)">🚀 มีเวอร์ชันใหม่ v${otaStatus.latestVersion} บน GitHub! (ปัจจุบัน v${otaStatus.currentVersion})</div>
+            ${otaStatus.releaseNotesTh ? `<div style="font-size:10px;color:#cbd5e1;margin-top:3px;line-height:1.35">${otaStatus.releaseNotesTh.slice(0, 180)}</div>` : ''}
+            ${otaStatus.downloading ? `
+              <div style="margin-top:6px;height:6px;border-radius:99px;background:#1e293b;overflow:hidden;">
+                <div style="height:100%;width:${Math.round((otaStatus.progress || 0) * 100)}%;background:linear-gradient(90deg,var(--mint),var(--cyan));"></div>
+              </div>
+              <div style="font-size:10px;color:var(--mint);margin-top:4px">${otaStatus.message}</div>
+            ` : `
+              <div class="btn-row" style="margin-top:7px;">
+                <button class="btn-sm mint" id="btn-home-ota-install">⬇️ อัปเดตอัตโนมัติ (Fast OTA)</button>
+                <button class="btn-sm" id="btn-home-ota-notes" style="border-color:var(--cyan);color:var(--cyan)">🌐 ดู Release Notes</button>
+              </div>
+            `}
+          </div>
+        ` : '';
         body.innerHTML = `
+          ${otaBannerHtml}
           <div class="card" style="border-color:${isLiveConnected ? 'rgba(52,245,181,0.55)' : 'rgba(255,184,77,0.55)'};padding:10px 12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div>
@@ -1375,6 +1428,14 @@
             </div>
           </div>
         `;
+        const btnHomeOta = document.getElementById('btn-home-ota-install');
+        if (btnHomeOta) btnHomeOta.onclick = () => installOtaFromUi();
+        const btnHomeOtaNotes = document.getElementById('btn-home-ota-notes');
+        if (btnHomeOtaNotes) btnHomeOtaNotes.onclick = () => {
+          const u = otaStatus.releaseUrl || 'https://github.com/Drunkatz/drunkatz-gemini-quota/releases';
+          if (isElectron) window.catnipDesktop.openExternal(u);
+          else window.open(u, '_blank');
+        };
         document.getElementById('btn-live-sync-now').onclick = () => runLiveSync(true, true);
         document.getElementById('btn-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/credits');
         document.getElementById('btn-home-clip-sync').onclick = () => syncFromClipboardNow();
@@ -1416,6 +1477,25 @@
           `;
         }).join('');
         body.innerHTML = `
+          <div class="card" style="border-color:rgba(34,211,238,0.65)">
+            <div style="font-weight:800;font-size:13px;color:var(--cyan);margin-bottom:4px">🚀 อัปเดตอัตโนมัติผ่าน GitHub (Fast OTA Auto-Update)</div>
+            <div style="font-size:10.5px;color:var(--muted);line-height:1.45">
+              เวอร์ชันปัจจุบัน: <b style="color:var(--mint)">v${otaStatus.currentVersion}</b>
+              ${otaStatus.latestVersion ? ` • ล่าสุดบน GitHub: <b style="color:${otaStatus.hasUpdate ? 'var(--cyan)' : '#e2e8f0'}">v${otaStatus.latestVersion}</b>` : ''}
+            </div>
+            ${otaStatus.message ? `<div style="font-size:10.5px;color:#e2e8f0;margin-top:4px">${otaStatus.message}</div>` : ''}
+            ${otaStatus.hasUpdate && otaStatus.releaseNotesTh ? `<div style="font-size:10px;color:var(--muted);margin-top:3px;line-height:1.35">${otaStatus.releaseNotesTh.slice(0, 220)}</div>` : ''}
+            ${otaStatus.downloading ? `
+              <div style="margin-top:6px;height:6px;border-radius:99px;background:#1e293b;overflow:hidden;">
+                <div style="height:100%;width:${Math.round((otaStatus.progress || 0) * 100)}%;background:linear-gradient(90deg,var(--mint),var(--cyan));"></div>
+              </div>
+            ` : ''}
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn-sm" id="btn-sync-ota-check" style="border-color:var(--cyan);color:var(--cyan)" ${otaStatus.checking || otaStatus.downloading ? 'disabled' : ''}>${otaStatus.checking ? '⏳ กำลังเช็ก...' : '🔄 ตรวจอัปเดตจาก GitHub'}</button>
+              ${otaStatus.hasUpdate ? `<button class="btn-sm mint" id="btn-sync-ota-install" ${otaStatus.downloading ? 'disabled' : ''}>⬇️ อัปเดตเป็น v${otaStatus.latestVersion} (Fast OTA)</button>` : ''}
+              <button class="btn-sm" id="btn-sync-ota-release">🌐 GitHub Releases</button>
+            </div>
+          </div>
           <div class="card" style="border-color:rgba(167,139,250,0.6)">
             <div style="font-weight:800;font-size:13px;color:#c4b5fd;margin-bottom:4px">✅ เลือก Pool ที่ใช้จริง (แสดงและคำนวณเฉพาะที่ติ๊ก)</div>
             <div style="font-size:10.5px;color:var(--muted);margin-bottom:8px">
@@ -1561,6 +1641,14 @@
             </div>
           </div>
         `;
+        document.getElementById('btn-sync-ota-check').onclick = () => checkOtaFromUi();
+        const btnSyncOtaInstall = document.getElementById('btn-sync-ota-install');
+        if (btnSyncOtaInstall) btnSyncOtaInstall.onclick = () => installOtaFromUi();
+        document.getElementById('btn-sync-ota-release').onclick = () => {
+          const u = otaStatus.releaseUrl || 'https://github.com/Drunkatz/drunkatz-gemini-quota/releases';
+          if (isElectron) window.catnipDesktop.openExternal(u);
+          else window.open(u, '_blank');
+        };
         document.getElementById('chk-autosync-sync').onchange = (e) => {
           state.autoSyncEnabled = Boolean(e.target.checked);
           saveState();
@@ -1865,9 +1953,18 @@
       requestAnimationFrame(tick);
     }
 
+    if (isElectron && window.catnipDesktop.onOtaStatus) {
+      window.catnipDesktop.onOtaStatus((st) => {
+        if (!st) return;
+        otaStatus = { ...otaStatus, ...st };
+        render();
+      });
+    }
+
     loadPersisted();
     refreshWindowsScrStatus();
     refreshBrowserSyncStatus();
+    refreshOtaState();
     requestAnimationFrame(tick);
   </script>
 </body>

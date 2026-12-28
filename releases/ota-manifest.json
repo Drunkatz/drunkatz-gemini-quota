@@ -1,0 +1,22 @@
+{
+  "version": "1.9.0",
+  "versionCode": 15,
+  "publishedAt": "2026-12-28T03:53:00Z",
+  "releaseNotesTh": "• เพิ่มระบบ GitHub OTA Auto-Update ทั้ง Android และ Windows\n• Android: เช็ก/โหลด APK ตรงจาก GitHub พร้อมตรวจ SHA-256 และกดอัปเดตใน 1 แตะ\n• Windows: Fast Delta OTA โหลดเฉพาะ app.asar (468 KB) + .scr อัปเดตและรีสตาร์ทอัตโนมัติใน ~3 วินาที!",
+  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.0",
+  "android": {
+    "version": "1.9.0",
+    "versionCode": 15,
+    "apkUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.9.0.apk",
+    "sha256": "6f3e1cc8d13a19cd65f4869a57e59888cc4b77771aa3cc9b2b97f3814cf49417"
+  },
+  "windows": {
+    "version": "1.9.0",
+    "asarUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/windows-ota/app.asar",
+    "asarSha256": "ba77019feb1bbf02c4551672e938d9eaa717476eca1d3b67501e84aa79c5ba60",
+    "scrUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr",
+    "scrSha256": "6742243caf32f849b27e31747b44a30aa21afb21a29409cf39ad8f9400cd1723",
+    "installerUrl": "https://drive.google.com/file/d/1ppgdMCOi0QZ57iJYwh1qytIdo0FxNwBG/view",
+    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.0"
+  }
+}

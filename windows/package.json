@@ -1,7 +1,7 @@
 {
   "name": "catnip-quota-windows",
-  "version": "1.8.3",
-  "description": "Floating Catnip-Drunk Cat Google AI Shared-Pool Quota Jar, Native Windows Screen Saver (.scr) & Optimizer",
+  "version": "1.9.0",
+  "description": "Floating Catnip-Drunk Cat Google AI Shared-Pool Quota Jar, Native Windows Screen Saver (.scr), GitHub OTA Auto-Update & Optimizer",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -37,6 +37,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "ota-updater.js",
       "renderer/**/*"
     ]
   }

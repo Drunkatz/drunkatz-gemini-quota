@@ -147,5 +147,13 @@ assert.strictEqual(agyG.secondaryResetAt, t0 + (9 * 60 + 40) * 60 * 1000, 'Weekl
 const gemAfter = engine.primaryRatio(agyState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP));
 assert.strictEqual(gemAfter, gemBefore, 'Antigravity Gemini Models block must NOT overwrite Gemini App pool');
 
-console.log('ALL DUAL-WINDOW, REALTIME, ACTIVE-POOL & AGY-BLOCK WINDOWS ENGINE TESTS PASSED! 🌿🐱');
+// 15. GitHub OTA semver comparison verification
+const ota = require('../ota-updater.js');
+assert.strictEqual(ota.compareSemver('1.9.1', '1.9.0'), 1);
+assert.strictEqual(ota.compareSemver('v2.0.0', '1.9.9'), 1);
+assert.strictEqual(ota.compareSemver('1.9.0', 'v1.9.0'), 0);
+assert.strictEqual(ota.compareSemver('1.8.3', '1.9.0'), -1);
+
+console.log('ALL DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-BLOCK & OTA TESTS PASSED! 🌿🐱');
+
 
