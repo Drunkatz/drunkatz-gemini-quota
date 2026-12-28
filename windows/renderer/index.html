@@ -392,8 +392,8 @@
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
     let otaStatus = {
-      currentVersion: '1.9.1',
-      latestVersion: '1.9.1',
+      currentVersion: '2.0.0',
+      latestVersion: '2.0.0',
       hasUpdate: false,
       checking: false,
       downloading: false,
@@ -402,6 +402,9 @@
       releaseUrl: 'https://github.com/Drunkatz/drunkatz-gemini-quota/releases',
       message: ''
     };
+    let lanSyncStatus = { enabled: false, running: false, port: 47822, hasToken: false, token: '', urls: [] };
+    let gcpPrefs = { gcpProjectId: '', gcpAccessToken: '', gcpWindowMinutes: 60 };
+    let gcpStatusMsg = '';
 
     async function refreshOtaState() {
       if (!isElectron || !window.catnipDesktop.otaGetState) return;
@@ -632,12 +635,57 @@
           if (pAi && !pAi.locked) {
             if (res.apiProbe.exhausted) {
               pAi.usedUnits = pAi.limitUnits;
+              pAi.hasVerifiedData = true;
               totalApplied++;
               appliedLabels.push('AI Studio API (429 เต็ม)');
             } else if (res.apiProbe.ok) {
               appliedLabels.push(`AI Studio API OK (${res.apiProbe.latencyMs}ms)`);
             }
           }
+        }
+
+        // v2.0.0: Apply real Google Cloud Monitoring API (Vertex AI & Gemini API RPM/TPM + tokens)!
+        if (res?.gcpMonitoring && res.gcpMonitoring.status === 'ok') {
+          const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
+          const gcpApplied = CatnipEngine.applyGcpMonitoring(targetState, res.gcpMonitoring, res.syncedAt || Date.now());
+          if (gcpApplied.count > 0) {
+            totalApplied += gcpApplied.count;
+            appliedLabels.push(...gcpApplied.updates);
+          }
+          gcpStatusMsg = `🟢 GCP Monitoring OK (${res.gcpMonitoring.projectId}) • ${res.gcpMonitoring.quotas.length} metrics • ${res.gcpMonitoring.tokens.length} token series`;
+        } else if (res?.gcpMonitoring && res.gcpMonitoring.error) {
+          gcpStatusMsg = `⚠️ GCP Monitoring: ${res.gcpMonitoring.error}`;
+        }
+
+        if (res?.lanStatus) {
+          lanSyncStatus = { ...lanSyncStatus, ...res.lanStatus };
+        }
+
+        // Push fresh read-only snapshot to PC -> Android LAN bridge (if enabled)
+        if (isElectron && window.catnipDesktop.pushLanSnapshot) {
+          const snapReport = CatnipEngine.analyze(state);
+          window.catnipDesktop.pushLanSnapshot({
+            source: 'catnip-windows-v2',
+            overallPct: snapReport.overallPct,
+            verifiedCount: snapReport.verifiedCount,
+            agy: {
+              gemini: targetPools.find((p) => p.poolId === CatnipEngine.POOL_IDS.AGY_GEMINI) || null,
+              claude: targetPools.find((p) => p.poolId === CatnipEngine.POOL_IDS.AGY_CLAUDE) || null,
+              credits: targetPools.find((p) => p.poolId === CatnipEngine.POOL_IDS.FLOW_CREDITS) || null
+            },
+            gcp: res?.gcpMonitoring || null,
+            pools: targetPools.map((p) => ({
+              poolId: p.poolId,
+              sourceKind: p.sourceKind || 'UI_ONLY',
+              hasVerifiedData: Boolean(p.hasVerifiedData),
+              remainingPct: Math.round(CatnipEngine.poolRatio(p) * 100),
+              primaryPct: Math.round(CatnipEngine.primaryRatio(p) * 100),
+              secondaryPct: CatnipEngine.hasSecondary(p) ? Math.round(CatnipEngine.secondaryRatio(p) * 100) : null,
+              resetAt: p.resetAt || 0,
+              secondaryResetAt: p.secondaryResetAt || 0,
+              gcpMeta: p.gcpMeta || null
+            }))
+          });
         }
 
         const now = res?.syncedAt || Date.now();
@@ -1345,15 +1393,16 @@
                   ${isSyncing ? '🔄 กำลังซิงค์โควต้าจริงแบบ Realtime...' : (isLiveConnected ? state.syncSource : '🟡 โหมดประมาณการในเครื่อง (ยังไม่เชื่อม Google จริง)')}
                 </div>
                 <div style="font-size:10px;color:var(--muted);margin-top:2px;">
-                  อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b> • กำลังติดตาม <b style="color:var(--mint)">${r.activePools.length}/${r.allPools.length} Pool</b>
+                  อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b> • <b style="color:var(--mint)">LIVE ${r.verifiedCount}</b> • <b style="color:var(--amber)">UI-Only ${r.uiOnlyPools.length}</b> (${r.activePools.length}/${r.allPools.length} Pool)
                 </div>
               </div>
-              <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด (agy CLI)'}</button>
+              <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด (CLI+GCP)'}</button>
             </div>
             ${lastSyncSummary ? `<div style="font-size:10px;color:#cbd5e1;margin-top:5px;line-height:1.35">${lastSyncSummary}</div>` : ''}
             <div class="btn-row" style="margin-top:7px;">
               <button class="btn-sm mint" id="btn-connect-google">💎 AI Activity</button>
               <button class="btn-sm" id="btn-home-open-agy" style="border-color:var(--mint);color:var(--mint)">🚀 Antigravity</button>
+              <button class="btn-sm" id="btn-home-open-gemini" style="border-color:var(--cyan);color:var(--cyan)">✨ Gemini Usage</button>
               <button class="btn-sm" id="btn-home-open-flow" style="border-color:var(--cyan);color:var(--cyan)">🎬 Flow</button>
               <button class="btn-sm" id="btn-home-clip-sync" style="border-color:var(--amber);color:var(--amber)">📋 Clipboard</button>
               <button class="btn-sm" id="btn-home-screensaver" style="border-color:var(--cyan);color:var(--cyan)">🖥️ พักหน้าจอ</button>
@@ -1635,18 +1684,91 @@
             </div>
             <div id="sync-status" style="font-size:11px;color:var(--mint);margin-top:6px"></div>
           </div>
-          <div class="card">
-            <div style="font-weight:800;font-size:13px;margin-bottom:6px">🌐 เปิดหน้าเช็กโควต้าจริงของ Google</div>
+          <div class="card" style="border-color:rgba(34,211,238,0.55)">
+            <div style="font-weight:800;font-size:13px;color:var(--cyan);margin-bottom:4px">☁️ Google Cloud Monitoring API (Vertex AI & Gemini API จริง!)</div>
+            <div style="font-size:10px;color:var(--muted);margin-bottom:6px;line-height:1.4">
+              ดึง Peak/Limit (RPM, TPM) และ Token Count จริงจาก <code>monitoring.googleapis.com/v3</code> (ถ้าไม่กรอก Token จะดึงอัตโนมัติจาก <code>gcloud</code> CLI ในเครื่อง!)
+            </div>
+            <input class="text-input" id="inp-gcp-project" value="${gcpPrefs.gcpProjectId || ''}" placeholder="GCP Project ID (เช่น my-ai-project)" style="width:100%;margin-bottom:6px" />
+            <input class="text-input" id="inp-gcp-token" type="password" value="${gcpPrefs.gcpAccessToken || ''}" placeholder="Access Token (ไม่บังคับถ้ามี gcloud login)" style="width:100%;margin-bottom:6px" />
             <div class="btn-row">
-              <button class="btn-sm" data-url="https://one.google.com/ai/activity">Google One AI Activity ↗</button>
-              <button class="btn-sm" data-url="https://antigravity.google/">Antigravity (Usage) ↗</button>
-              <button class="btn-sm" data-url="https://flow.google.com/">Google Flow ↗</button>
-              <button class="btn-sm" data-url="https://notebooklm.google.com">NotebookLM ↗</button>
+              <button class="btn-sm mint" id="btn-gcp-save-sync">☁️ บันทึก & ดึงโควต้า GCP จริง</button>
+              <button class="btn-sm" id="btn-gcp-clear">ล้างค่า</button>
+            </div>
+            ${gcpStatusMsg ? `<div style="font-size:10.5px;color:var(--cyan);margin-top:6px">${gcpStatusMsg}</div>` : ''}
+          </div>
+          <div class="card" style="border-color:rgba(52,245,181,0.55)">
+            <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:4px">📡 PC → Android LAN Sync Bridge (แชร์ agy CLI ให้มือถือ!)</div>
+            <div style="font-size:10px;color:var(--muted);margin-bottom:6px;line-height:1.4">
+              เปิดให้แอป Catnip บน Android ดึงผล <code>agy usage --json</code> และ GCP Monitoring จากเครื่องนี้ผ่าน Wi-Fi บ้านเดียวกัน (พอร์ต <code>47822</code>, Read-Only!)
+            </div>
+            <label class="toggle-row" style="margin-top:0">
+              <div>
+                <div style="font-size:12px;font-weight:700">${lanSyncStatus.running ? '🟢 กำลังแชร์ JSON บน LAN' : '⚪ ปิดอยู่ (เปิดเฉพาะตอนเชื่อมมือถือ)'}</div>
+                <div style="font-size:10px;color:var(--cyan)">${lanSyncStatus.urls && lanSyncStatus.urls.length ? lanSyncStatus.urls[0] : 'http://<IP-เครื่อง>:47822/quota.json'}</div>
+              </div>
+              <input type="checkbox" id="chk-lan-sync" ${lanSyncStatus.enabled ? 'checked' : ''} />
+            </label>
+            <input class="text-input" id="inp-lan-token" value="${lanSyncStatus.token || ''}" placeholder="PIN/Token กันคนอื่นในวง Wi-Fi (ไม่บังคับ)" style="width:100%;margin-top:6px" />
+          </div>
+          <div class="card">
+            <div style="font-weight:800;font-size:13px;margin-bottom:6px">🌐 เปิดหน้าเช็กโควต้าจริงของ Google (UI-Only)</div>
+            <div class="btn-row">
+              <button class="btn-sm" data-url="https://gemini.google.com/usage">✨ Gemini App Usage ↗</button>
+              <button class="btn-sm" data-url="https://aistudio.google.com/projects">🔑 AI Studio Projects ↗</button>
+              <button class="btn-sm" data-url="https://one.google.com/ai/activity">💎 Google One AI Activity ↗</button>
+              <button class="btn-sm" data-url="https://antigravity.google/">🚀 Antigravity (Usage) ↗</button>
+              <button class="btn-sm" data-url="https://flow.google.com/">🎬 Google Flow ↗</button>
+              <button class="btn-sm" data-url="https://notebooklm.google.com">📓 NotebookLM ↗</button>
               <button class="btn-sm" data-url="https://aistudio.google.com/rate-limit">AI Studio Rate Limits ↗</button>
               <button class="btn-sm" data-url="https://developer.android.com/studio/preview/gemini">Android Studio API ↗</button>
             </div>
           </div>
         `;
+        document.getElementById('btn-gcp-save-sync').onclick = async () => {
+          const proj = (document.getElementById('inp-gcp-project').value || '').trim();
+          const tok = (document.getElementById('inp-gcp-token').value || '').trim();
+          gcpPrefs = { ...gcpPrefs, gcpProjectId: proj, gcpAccessToken: tok };
+          if (isElectron && window.catnipDesktop.setGcpPrefs) {
+            await window.catnipDesktop.setGcpPrefs(gcpPrefs);
+          }
+          gcpStatusMsg = '⏳ กำลังดึงข้อมูลจริงจาก Google Cloud Monitoring API...';
+          render();
+          if (isElectron && window.catnipDesktop.fetchGcpMonitoring) {
+            const gcpRes = await window.catnipDesktop.fetchGcpMonitoring(gcpPrefs);
+            if (gcpRes && gcpRes.status === 'ok') {
+              const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
+              const applied = CatnipEngine.applyGcpMonitoring(targetState, gcpRes);
+              gcpStatusMsg = `🟢 ซิงค์ GCP สำเร็จ! (${gcpRes.projectId}) • ${applied.count} Pool • ${gcpRes.quotas.length} metrics • ${gcpRes.tokens.length} token series`;
+              saveState();
+            } else {
+              gcpStatusMsg = `⚠️ ${gcpRes?.error || 'ดึงข้อมูล GCP ไม่สำเร็จ'}`;
+            }
+          }
+          render();
+        };
+        document.getElementById('btn-gcp-clear').onclick = async () => {
+          gcpPrefs = { gcpProjectId: '', gcpAccessToken: '', gcpWindowMinutes: 60 };
+          gcpStatusMsg = 'ล้างค่า GCP Monitoring แล้ว';
+          if (isElectron && window.catnipDesktop.setGcpPrefs) {
+            await window.catnipDesktop.setGcpPrefs(gcpPrefs);
+          }
+          render();
+        };
+        document.getElementById('chk-lan-sync').onchange = async (e) => {
+          const enabled = Boolean(e.target.checked);
+          const token = (document.getElementById('inp-lan-token').value || '').trim();
+          if (isElectron && window.catnipDesktop.setLanSync) {
+            lanSyncStatus = await window.catnipDesktop.setLanSync({ enabled, token });
+          }
+          render();
+        };
+        document.getElementById('inp-lan-token').onchange = async (e) => {
+          const token = (e.target.value || '').trim();
+          if (isElectron && window.catnipDesktop.setLanSync) {
+            lanSyncStatus = await window.catnipDesktop.setLanSync({ enabled: lanSyncStatus.enabled, token });
+          }
+        };
         document.getElementById('btn-sync-ota-check').onclick = () => checkOtaFromUi();
         const btnSyncOtaInstall = document.getElementById('btn-sync-ota-install');
         if (btnSyncOtaInstall) btnSyncOtaInstall.onclick = () => installOtaFromUi();
@@ -1785,6 +1907,8 @@
           const pRatio = CatnipEngine.poolRatio(pool);
           const pPct = Math.round(pRatio * 100);
           const pCol = CatnipCanvas.ratioColor(pRatio);
+          const srcBadge = CatnipEngine.sourceBadgeFor(pool);
+          const showAsNa = !isSim && !pool.locked && !pool.hasVerifiedData;
           const p1Ratio = CatnipEngine.primaryRatio(pool);
           const p1Pct = Math.round(p1Ratio * 100);
           const p1Col = CatnipCanvas.ratioColor(p1Ratio);
@@ -1795,36 +1919,38 @@
           const p2Col = CatnipCanvas.ratioColor(p2Ratio);
           const p2Rem = Math.floor(CatnipEngine.secondaryRemaining(pool));
           const secBottle = CatnipEngine.isSecondaryBottleneck(pool);
-          const untouched = !pool.locked && pool.usedUnits <= 0.001 && (!hasSec || (pool.secondaryUsedUnits || 0) <= 0.001);
+          const untouched = !showAsNa && !pool.locked && pool.usedUnits <= 0.001 && (!hasSec || (pool.secondaryUsedUnits || 0) <= 0.001);
           const members = r.buckets.filter((b) => b.poolId === pool.poolId);
+          const gcpMetaHtml = pool.gcpMeta ? `<div style="font-size:10px;color:var(--cyan);margin-top:4px;background:rgba(34,211,238,0.08);padding:4px 7px;border-radius:8px;">☁️ <b>${pool.gcpMeta.metric}</b> (${pool.gcpMeta.location}) • Peak <b>${pool.gcpMeta.peakRpm}</b> / ${pool.gcpMeta.limit ?? '-'} RPM${pool.gcpMeta.tokens && pool.gcpMeta.tokens.length ? `<br/>🪙 Tokens: ${pool.gcpMeta.tokens.slice(0,2).map((t) => `${t.model} (${t.type}): ${t.tokens.toLocaleString()}`).join(' • ')}` : ''}</div>` : '';
 
           return `
-            <div class="card ${untouched ? 'amber' : ''}" style="border-color:${pCol}88">
+            <div class="card ${untouched ? 'amber' : ''}" style="border-color:${showAsNa ? '#334155' : pCol + '88'}">
               <div class="bucket-row">
                 <div>
-                  <span class="badge ${pool.shared ? '' : 'warn'}">${pool.shared ? '🔗 SHARED POOL' : '🟢 POOL แยกอิสระ'}</span>
-                  ${hasSec ? '<span class="badge" style="margin-left:4px;background:rgba(167,139,250,.2);color:#c4b5fd">2 ชั้นควบคู่</span>' : ''}
-                  ${untouched ? '<span class="badge warn" style="margin-left:4px">ยังไม่เคยแตะ 100%</span>' : ''}
-                  ${secBottle ? '<span class="badge" style="margin-left:4px;background:rgba(255,94,126,.22);color:#ff5e7e">⚠️ ติดเพดานรอง</span>' : ''}
+                  <span class="badge" style="background:rgba(15,23,42,.85);border:1px solid ${srcBadge.color};color:${srcBadge.color}">${srcBadge.label}</span>
+                  <span class="badge ${pool.shared ? '' : 'warn'}" style="margin-left:4px">${pool.shared ? '🔗 SHARED' : 'POOL แยก'}</span>
+                  ${hasSec ? '<span class="badge" style="margin-left:4px;background:rgba(167,139,250,.2);color:#c4b5fd">2 ชั้น</span>' : ''}
+                  ${secBottle && !showAsNa ? '<span class="badge" style="margin-left:4px;background:rgba(255,94,126,.22);color:#ff5e7e">⚠️ ติดเพดานรอง</span>' : ''}
                   <div style="font-size:13px;font-weight:800;margin-top:4px">${pool.titleTh}</div>
                 </div>
-                ${pool.locked ? '<span class="badge lock">🔒 ล็อก</span>' : `<div style="text-align:right"><div style="font-size:16px;font-weight:800;color:${pCol}">${pPct}%</div><div style="font-size:9px;color:var(--muted)">ใช้งานได้จริง</div></div>`}
+                ${pool.locked ? '<span class="badge lock">🔒 ล็อก</span>' : showAsNa ? `<div style="text-align:right"><div style="font-size:15px;font-weight:800;color:#94a3b8">N/A</div><div style="font-size:9px;color:var(--muted)">ยังไม่ซิงค์จริง</div></div>` : `<div style="text-align:right"><div style="font-size:16px;font-weight:800;color:${pCol}">${pPct}%</div><div style="font-size:9px;color:var(--muted)">ใช้งานได้จริง</div></div>`}
               </div>
               ${!pool.locked ? `
+                ${gcpMetaHtml}
                 <div style="margin-top:8px">
                   <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px">
                     <span style="font-weight:700;color:#e2e8f0">⏱️ ${pool.windowLabel} • รีเซ็ต ${CatnipEngine.formatReset(pool.resetAt)}</span>
-                    <span style="font-weight:800;color:${p1Col}">${p1Pct}% (${p1Rem}/${pool.limitUnits} ${pool.unitNameTh})</span>
+                    <span style="font-weight:800;color:${showAsNa ? '#94a3b8' : p1Col}">${showAsNa ? 'N/A (ยังไม่ซิงค์)' : `${p1Pct}% (${p1Rem}/${pool.limitUnits} ${pool.unitNameTh})`}</span>
                   </div>
-                  <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${p1Pct}%;background:${p1Col}"></div></div>
+                  <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${showAsNa ? 0 : p1Pct}%;background:${p1Col}"></div></div>
                 </div>
                 ${hasSec ? `
                   <div>
                     <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px">
                       <span style="font-weight:700;color:#e2e8f0">📆 ${pool.secondaryWindowLabel} • รีเซ็ต ${CatnipEngine.formatReset(pool.secondaryResetAt)}</span>
-                      <span style="font-weight:800;color:${p2Col}">${p2Pct}% (${p2Rem}/${pool.secondaryLimitUnits} ${pool.unitNameTh})</span>
+                      <span style="font-weight:800;color:${showAsNa ? '#94a3b8' : p2Col}">${showAsNa ? 'N/A (ยังไม่ซิงค์)' : `${p2Pct}% (${p2Rem}/${pool.secondaryLimitUnits} ${pool.unitNameTh})`}</span>
                     </div>
-                    <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${p2Pct}%;background:${p2Col}"></div></div>
+                    <div class="bar-bg" style="margin-top:0;margin-bottom:6px"><div class="bar-fill" style="width:${showAsNa ? 0 : p2Pct}%;background:${p2Col}"></div></div>
                   </div>
                 ` : ''}
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px">
@@ -1972,6 +2098,12 @@
     refreshWindowsScrStatus();
     refreshBrowserSyncStatus();
     refreshOtaState();
+    if (isElectron && window.catnipDesktop.getGcpPrefs) {
+      window.catnipDesktop.getGcpPrefs().then((p) => { if (p) { gcpPrefs = { ...gcpPrefs, ...p }; render(); } }).catch(() => {});
+    }
+    if (isElectron && window.catnipDesktop.getLanSyncStatus) {
+      window.catnipDesktop.getLanSyncStatus().then((st) => { if (st) { lanSyncStatus = { ...lanSyncStatus, ...st }; render(); } }).catch(() => {});
+    }
     requestAnimationFrame(tick);
   </script>
 </body>

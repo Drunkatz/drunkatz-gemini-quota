@@ -1,27 +1,31 @@
-# Catnip Quota Jar (v1.9.1) 🐱🌿🚀
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment พร้อมซิงค์สด `agy usage --json` + หน้าโควต้าจริง (`AI Activity` / `Antigravity` / `Flow`) + ระบบ GitHub OTA Auto-Update ในตัว (Android + Windows) + Windows Screen Saver แท้ (`.scr`)**
+# Catnip Quota Jar (v2.0.0) 🐱🌿🚀
+**ยกเครื่องโควต้าใหม่! แยก `LIVE จริง` vs `UI-Only` ชัดเจน • Vertex AI & Gemini API (GCP Cloud Monitoring) • PC → Android LAN Sync Bridge • `agy usage --json` • GitHub OTA Auto-Update • Windows Screen Saver แท้ (`.scr`)**
 
 <p align="center">
-  <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
+  <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0 Thai Poster" width="460" />
 </p>
 
-<p align="center">
-  <img src="docs/assets/catnip_poster_v182_th.jpg" alt="Catnip Quota Jar v1.8.2 Thai Poster" width="380" />
-  <img src="docs/assets/catnip_poster_v182_en.jpg" alt="Catnip Quota Jar v1.8.2 English Poster" width="380" />
-</p>
-
-## ดาวน์โหลดทันที (v1.9.1 — แก้ Live Sync โควต้าจริง + `agy usage --json` + GitHub OTA! 🎯🔄✨)
-- 💻 **Windows Desktop Installer (`v1.9.1 .exe`, 81 MB — ใครลง `v1.9.0` แล้วกดอัปเดต Fast OTA ในแอป 476 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1VO5UCVkHtZZPkqeH42Iud5g29FAqatCd/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.1)
-- 📱 **Android APK (`v1.9.1`, 12 MB — ใครลง `v1.9.0` แล้วกดอัปเดตผ่าน GitHub OTA ในแอปได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.9.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1yFIAhVAzJrHC2VMpXECHuHyV5FzFHET2/view)
+## ดาวน์โหลดทันที (v2.0.0 — ยกเครื่องโควต้าใหม่ เลิกมั่ว เลิกตีกัน! 🎯☁️📡)
+- 💻 **Windows Desktop Installer (`v2.0.0 .exe`, 81 MB — ใครลง `v1.9.x` แล้วกดอัปเดต Fast OTA ในแอป 508 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1QnRThAnR7qwSH4x9ZqSk62huIkzKkJhb/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.0.0)
+- 📱 **Android APK (`v2.0.0`, 12 MB — ใครลง `v1.9.x` แล้วกดอัปเดตผ่าน GitHub OTA ในแอปได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.0.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1pxUpjfd_hZMQgdwg1_3RAoBqOrkHqklZ/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
-- 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.8.2+`**:
-  - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v182_th.jpg) • [Google Drive](https://drive.google.com/file/d/1Z9znnCUPvz4GAAZYGNcVrIa69Va9mzHk/view)
-  - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v182_en.jpg) • [Google Drive](https://drive.google.com/file/d/1cV55gSV0wU-Sw1S374rjlnd4O6DH8sbt/view)
-- 🏷️ **หน้า Release Notes**: [v1.9.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.9.1)
+- 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
+- 🏷️ **หน้า Release Notes**: [v2.0.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.0.0)
 
 ---
+
+## มีอะไรใหม่ใน v2.0.0 (ยกเครื่องโควต้าใหม่! เลิกมั่ว เลิกตีกัน! 🎯☁️📡)
+- 🏷️ **Strict Source-to-Pool Ownership & ป้ายแยกแหล่งข้อมูลจริงทุก Pool**:
+  - ติดป้ายกำกับชัดเจน: **`🟢 LIVE CLI`** (`agy usage --json`), **`🟢 LIVE GCP`** (Cloud Monitoring API v3), **`🧩 EXT SYNC`** (Chrome/Edge Extension), **`📋 UI-ONLY • N/A`** (Consumer/Web ที่ไม่มี Public API)
+  - Pool ที่ยังไม่เคยซิงค์จริงจะขึ้น **`N/A`** (ไม่เดา `100%` ปลอมหลอกตา) และไม่นำค่าประมาณการมาเขียนทับค่าจริงข้าม Pool!
+- ☁️ **Google Cloud Monitoring REST API v3 (ทั้ง Windows & Android!)**:
+  - เพิ่ม Pool ใหม่ **`Vertex AI (GCP Cloud Monitoring)`** (`aiplatform.googleapis.com`) และเชื่อมต่อ **`Gemini API (GCP)`** (`generativelanguage.googleapis.com`)
+  - ดึงค่า **Peak / Limit (RPM, TPM)** และ **Token Count จริง** จาก `monitoring.googleapis.com/v3/projects/{project}/timeSeries` (ฝั่ง Windows ดึง token จาก `gcloud` CLI อัตโนมัติได้ถ้าล็อกอินไว้แล้ว!)
+- 📡 **PC → Android LAN Sync Bridge (แก้ข้อจำกัด Android รัน `agy` ไม่ได้!)**:
+  - แอป Windows เปิดพอร์ต **Read-Only `47822`** (`http://<IP-เครื่อง>:47822/quota.json`, ตั้ง PIN/Token ได้) ให้แอป Android ดึงผล `agy usage --json` และ GCP Monitoring ผ่าน Wi-Fi บ้านเดียวกันได้ทันทีโดยไม่ต้องลง Termux/SSH
+- 🧩 **ขยายตัวอ่าน `agy usage --json` ครบทุก Schema** (`modelGroups`, `model_groups`, `quotas`, `pools`, `models`, `aiCredits.available`, `remainingFraction`, `remainingPercent`, `usedPercent`, `used`/`limit`)
+- 🔗 **เพิ่มปุ่มลัด UI-Only ทางการ**: `https://gemini.google.com/usage` และ `https://aistudio.google.com/projects`
 
 ## มีอะไรใหม่ใน v1.9.1 (แก้ Live Sync โควต้าจริง + `agy usage --json` + กัน False-Positive 100%! 🎯🔄)
 - 🔗 **แก้ URL หน้าตรวจโควต้าจริงทุกจุด (ทั้ง Windows, Android และ Chrome/Edge Extension)**:

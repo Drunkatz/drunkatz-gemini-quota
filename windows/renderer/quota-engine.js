@@ -24,9 +24,24 @@
     NOTEBOOK_LM: 'pool_notebooklm',
     ANDROID_STUDIO: 'pool_android_studio_api',
     AI_STUDIO: 'pool_aistudio_api',
+    VERTEX_AI: 'pool_vertex_ai_gcp',
     WHISK: 'pool_whisk',
     JULES_CLI: 'pool_jules_cli',
     PROJECT_GENIE: 'pool_project_genie'
+  };
+
+  const SOURCE_KINDS = {
+    LIVE_CLI: 'LIVE_CLI',
+    LIVE_GCP_API: 'LIVE_GCP_API',
+    EXTENSION: 'EXTENSION',
+    UI_ONLY: 'UI_ONLY'
+  };
+
+  const SOURCE_BADGES = {
+    LIVE_CLI: { label: '🟢 LIVE CLI', short: 'CLI', color: '#34f5b5' },
+    LIVE_GCP_API: { label: '🟢 LIVE GCP', short: 'GCP', color: '#22d3ee' },
+    EXTENSION: { label: '🧩 EXT SYNC', short: 'EXT', color: '#a78bfa' },
+    UI_ONLY: { label: '📋 UI-ONLY', short: 'UI', color: '#ffb84d' }
   };
 
   const DUR_5H = 5 * 60 * 60 * 1000;
@@ -255,9 +270,48 @@
         secondaryBurnScale: 1,
         locked: !p.hasUltra,
         shared: false,
-        notesTh: 'สร้างโลก 3D โต้ตอบได้ (เฉพาะ Ultra)'
+        sourceKind: SOURCE_KINDS.UI_ONLY,
+        hasVerifiedData: false,
+        notesTh: 'สร้างโลก 3D โต้ตอบได้ (เฉพาะ Ultra — UI-Only)'
+      },
+      {
+        poolId: POOL_IDS.VERTEX_AI,
+        category: 'OTHERS',
+        titleTh: 'Vertex AI (GCP Cloud Monitoring)',
+        unitNameTh: 'RPM',
+        limitUnits: 300,
+        usedUnits: 0,
+        windowLabel: 'Peak 60 นาที (GCP)',
+        resetAt: resetDaily,
+        primaryDurationMs: DUR_DAY,
+        secondaryWindowLabel: '',
+        secondaryLimitUnits: 0,
+        secondaryUsedUnits: 0,
+        secondaryResetAt: 0,
+        secondaryDurationMs: 0,
+        secondaryBurnScale: 1,
+        locked: false,
+        shared: false,
+        sourceKind: SOURCE_KINDS.LIVE_GCP_API,
+        hasVerifiedData: false,
+        gcpMeta: null,
+        notesTh: 'ดึง Peak/Limit และ Token Count จริงจาก Google Cloud Monitoring API (aiplatform.googleapis.com)'
       }
-    ];
+    ].map((pool) => {
+      if (!pool.sourceKind) {
+        if (pool.poolId === POOL_IDS.AGY_GEMINI || pool.poolId === POOL_IDS.AGY_CLAUDE) {
+          pool.sourceKind = SOURCE_KINDS.LIVE_CLI;
+        } else if (pool.poolId === POOL_IDS.VERTEX_AI || pool.poolId === POOL_IDS.AI_STUDIO) {
+          pool.sourceKind = SOURCE_KINDS.LIVE_GCP_API;
+        } else {
+          pool.sourceKind = SOURCE_KINDS.UI_ONLY;
+        }
+      }
+      if (typeof pool.hasVerifiedData !== 'boolean') {
+        pool.hasVerifiedData = false;
+      }
+      return pool;
+    });
   }
 
   function hasSecondary(pool) {
@@ -416,7 +470,11 @@
     const pools = enabledPools.length ? enabledPools : allPools;
     const buckets = deriveBuckets(state.planId, pools);
     const activePools = pools.filter((x) => !x.locked && x.limitUnits > 0);
-    const overallRatio = activePools.length ? activePools.reduce((s, x) => s + poolRatio(x), 0) / activePools.length : 0;
+    const livePools = activePools.filter((x) => x.sourceKind === SOURCE_KINDS.LIVE_CLI || x.sourceKind === SOURCE_KINDS.LIVE_GCP_API || x.sourceKind === SOURCE_KINDS.EXTENSION);
+    const uiOnlyPools = activePools.filter((x) => !x.sourceKind || x.sourceKind === SOURCE_KINDS.UI_ONLY);
+    const verifiedPools = activePools.filter((x) => x.hasVerifiedData === true);
+    const basisPools = verifiedPools.length > 0 ? verifiedPools : activePools;
+    const overallRatio = basisPools.length ? basisPools.reduce((s, x) => s + poolRatio(x), 0) / basisPools.length : 0;
     const overallPct = Math.round(overallRatio * 100);
     const stage = moodStageFor(overallRatio);
 
@@ -428,6 +486,7 @@
     const pNb = byPool(POOL_IDS.NOTEBOOK_LM);
     const pAs = byPool(POOL_IDS.ANDROID_STUDIO);
     const pAi = byPool(POOL_IDS.AI_STUDIO);
+    const pVertex = byPool(POOL_IDS.VERTEX_AI);
     const pWhisk = byPool(POOL_IDS.WHISK);
 
     const gemCu = poolRemaining(pGem);
@@ -554,6 +613,8 @@
       utilizationPct: Math.max(0, Math.min(100, 100 - overallPct)),
       stage, moodTitle: mood.title, moodBubble: mood.bubble, moodMsg: mood.msg,
       shouldSwitch: overallPct < 20 || alternatives.some((a) => a.urgent),
+      livePools, uiOnlyPools, verifiedCount: verifiedPools.length, hasAnyVerified: verifiedPools.length > 0,
+      vertexPct: pVertex ? Math.round(poolRatio(pVertex) * 100) : 0,
       total10sVideos, flow10s720p, flow10s360p, flowVeoLite, gemBalancedVeo,
       totalImages, gemBalancedImg, whiskImg,
       audioOverviews: nblmBalancedAudio, nblmMaxAudio,
@@ -804,12 +865,16 @@
             return;
           }
 
-          // Check AI credits balance fields
+          // Check AI credits balance fields (including nested aiCredits: { available: 850 })
           for (const k of ['availableCredits', 'remainingCredits', 'aiCredits', 'creditsRemaining', 'credits_remaining', 'available_ai_credits']) {
             if (typeof node[k] === 'number' && node[k] >= 0 && node[k] <= 200000) {
               setAbs(POOL_IDS.FLOW_CREDITS, node[k], 'AI Credits');
               parsedStructuredJson = true;
             }
+          }
+          if (typeof node.available === 'number' && node.available >= 0 && node.available <= 200000 && /credit/i.test(groupHint)) {
+            setAbs(POOL_IDS.FLOW_CREDITS, node.available, 'AI Credits');
+            parsedStructuredJson = true;
           }
 
           const gText = `${groupHint} ${node.group || ''} ${node.modelGroup || ''} ${node.model_group || ''} ${node.model || ''} ${node.name || ''} ${node.label || ''} ${node.id || ''}`.toLowerCase();
@@ -838,6 +903,9 @@
               }
             }
           }
+          if (pctVal === null && typeof node.used === 'number' && typeof (node.limit ?? node.total) === 'number' && (node.limit ?? node.total) > 0) {
+            pctVal = 100 - (node.used / (node.limit ?? node.total)) * 100;
+          }
 
           if (pctVal !== null) {
             const isClaude = /(claude|anthropic|opus|sonnet|third[_ -]?party|partner|gpt)/i.test(gText);
@@ -863,6 +931,20 @@
         if (parsedStructuredJson && count > 0) {
           state.lastSyncedAt = now;
           if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+          const isCli = sourceUrl.startsWith('cli://');
+          for (const u of updates) {
+            const targetId = /^AGY Google/i.test(u) ? POOL_IDS.AGY_GEMINI
+              : /^AGY Claude/i.test(u) ? POOL_IDS.AGY_CLAUDE
+              : /^AI Credits/i.test(u) ? POOL_IDS.FLOW_CREDITS : null;
+            if (!targetId) continue;
+            const p = state.pools.find((x) => x.poolId === targetId);
+            if (p) {
+              p.hasVerifiedData = true;
+              if (isCli && (targetId === POOL_IDS.AGY_GEMINI || targetId === POOL_IDS.AGY_CLAUDE)) {
+                p.sourceKind = SOURCE_KINDS.LIVE_CLI;
+              }
+            }
+          }
           return {
             count,
             updates,
@@ -1013,6 +1095,33 @@
     if (count > 0) {
       state.lastSyncedAt = now;
       if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+      const inferredKind =
+        sourceUrl.startsWith('cli://') ? SOURCE_KINDS.LIVE_CLI
+          : /chrome\/edge|extension/i.test(String(opts.sourceLabel || '')) ? SOURCE_KINDS.EXTENSION
+          : null;
+      if (inferredKind) {
+        const touchedIds = new Set();
+        for (const u of updates) {
+          if (/^AGY Google/i.test(u)) touchedIds.add(POOL_IDS.AGY_GEMINI);
+          if (/^AGY Claude/i.test(u)) touchedIds.add(POOL_IDS.AGY_CLAUDE);
+          if (/^(AI Credits|Flow)/i.test(u)) touchedIds.add(POOL_IDS.FLOW_CREDITS);
+          if (/^Gemini App/i.test(u)) touchedIds.add(POOL_IDS.GEMINI_APP);
+          if (/^NotebookLM/i.test(u)) touchedIds.add(POOL_IDS.NOTEBOOK_LM);
+          if (/^Android Studio/i.test(u)) touchedIds.add(POOL_IDS.ANDROID_STUDIO);
+          if (/^AI Studio/i.test(u)) touchedIds.add(POOL_IDS.AI_STUDIO);
+          if (/^Whisk/i.test(u)) touchedIds.add(POOL_IDS.WHISK);
+        }
+        for (const p of state.pools) {
+          if (touchedIds.has(p.poolId)) {
+            p.hasVerifiedData = true;
+            if (inferredKind === SOURCE_KINDS.LIVE_CLI && (p.poolId === POOL_IDS.AGY_GEMINI || p.poolId === POOL_IDS.AGY_CLAUDE)) {
+              p.sourceKind = SOURCE_KINDS.LIVE_CLI;
+            } else if (inferredKind === SOURCE_KINDS.EXTENSION && p.sourceKind === SOURCE_KINDS.UI_ONLY) {
+              p.sourceKind = SOURCE_KINDS.EXTENSION;
+            }
+          }
+        }
+      }
     }
 
     return {
@@ -1024,11 +1133,72 @@
     };
   }
 
+  function applyGcpMonitoring(state, gcpData, now = Date.now()) {
+    if (!gcpData || gcpData.status !== 'ok' || !state || !Array.isArray(state.pools)) {
+      return { count: 0, updates: [] };
+    }
+    const updates = [];
+    let count = 0;
+    const quotas = Array.isArray(gcpData.quotas) ? gcpData.quotas : [];
+    const tokens = Array.isArray(gcpData.tokens) ? gcpData.tokens : [];
+
+    const applyForService = (poolId, serviceName, label) => {
+      const pool = state.pools.find((p) => p.poolId === poolId);
+      if (!pool || pool.locked) return;
+      const rows = quotas.filter((q) => q.service === serviceName);
+      if (!rows.length) return;
+      // Pick the tightest (highest pctUsed) metric as the pool utilization indicator
+      const top = rows[0];
+      if (typeof top.limit === 'number' && top.limit > 0) {
+        pool.limitUnits = top.limit;
+        pool.usedUnits = Math.min(top.limit, Math.max(0, top.peakRpm || 0));
+      } else if (typeof top.pctUsed === 'number') {
+        pool.usedUnits = Math.min(pool.limitUnits, Math.max(0, pool.limitUnits * (top.pctUsed / 100)));
+      }
+      pool.sourceKind = SOURCE_KINDS.LIVE_GCP_API;
+      pool.hasVerifiedData = true;
+      pool.gcpMeta = {
+        projectId: gcpData.projectId || '',
+        metric: top.metric || '',
+        location: top.location || 'global',
+        peakRpm: top.peakRpm || 0,
+        limit: top.limit || null,
+        pctUsed: top.pctUsed ?? null,
+        tokens: poolId === POOL_IDS.VERTEX_AI ? tokens.slice(0, 5) : []
+      };
+      count++;
+      updates.push(`${label} ${top.pctUsed !== null ? `${Math.round(100 - top.pctUsed)}% เหลือ` : `Peak ${top.peakRpm}`}`);
+    };
+
+    applyForService(POOL_IDS.VERTEX_AI, 'aiplatform.googleapis.com', 'Vertex AI');
+    applyForService(POOL_IDS.AI_STUDIO, 'generativelanguage.googleapis.com', 'Gemini API');
+
+    if (count > 0) {
+      state.lastSyncedAt = now;
+      state.syncSource = `🟢 LIVE GCP • ${gcpData.projectId || 'Monitoring'}`;
+    }
+    return { count, updates };
+  }
+
+  function sourceBadgeFor(pool) {
+    if (!pool) return SOURCE_BADGES.UI_ONLY;
+    const base = SOURCE_BADGES[pool.sourceKind] || SOURCE_BADGES.UI_ONLY;
+    if (!pool.hasVerifiedData) {
+      return {
+        label: pool.sourceKind === SOURCE_KINDS.UI_ONLY ? '📋 UI-ONLY • N/A' : `${base.short} • N/A`,
+        short: 'N/A',
+        color: '#94a3b8',
+        verified: false
+      };
+    }
+    return { ...base, verified: true };
+  }
+
   return {
-    PLANS, POOL_IDS, buildPools, deriveBuckets, applyAction, isPoolEnabled,
+    PLANS, POOL_IDS, SOURCE_KINDS, SOURCE_BADGES, buildPools, deriveBuckets, applyAction, isPoolEnabled,
     hasSecondary, primaryRemaining, primaryRatio, secondaryRemaining, secondaryRatio, isSecondaryBottleneck,
     applyAutoWindowResets, setPoolWindowsPercent, resetAllPoolsToFull,
     poolRemaining, poolRatio, moodStageFor, formatTokens, formatReset, formatElapsedThai, parseResetDurationMs,
-    analyze, answerQuestion, importUsageText
+    analyze, answerQuestion, importUsageText, applyGcpMonitoring, sourceBadgeFor
   };
 });

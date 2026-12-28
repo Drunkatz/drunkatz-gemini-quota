@@ -81,12 +81,12 @@ class LiveGoogleSyncActivity : ComponentActivity() {
             ?: "https://one.google.com/ai/activity"
 
         val quickTabs = listOf(
+            "✨ Gemini Usage" to "https://gemini.google.com/usage",
+            "🔑 AI Studio" to "https://aistudio.google.com/projects",
             "💎 AI Activity" to "https://one.google.com/ai/activity",
             "🎬 Flow" to "https://flow.google.com/",
             "🚀 AGY" to "https://antigravity.google/",
-            "✨ Gemini" to "https://gemini.google.com",
-            "📓 NB-LM" to "https://notebooklm.google.com",
-            "🔑 AI Studio" to "https://aistudio.google.com/rate-limit"
+            "📓 NB-LM" to "https://notebooklm.google.com"
         )
 
         setContent {

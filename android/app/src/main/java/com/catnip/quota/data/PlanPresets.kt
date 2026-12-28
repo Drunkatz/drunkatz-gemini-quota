@@ -29,6 +29,7 @@ object PlanPresets {
     const val POOL_NOTEBOOK_LM = "pool_notebooklm"
     const val POOL_ANDROID_STUDIO = "pool_android_studio_api"
     const val POOL_AI_STUDIO = "pool_aistudio_api"
+    const val POOL_VERTEX_AI = "pool_vertex_ai_gcp"
     const val POOL_WHISK = "pool_whisk"
     const val POOL_JULES_CLI = "pool_jules_cli"
     const val POOL_PROJECT_GENIE = "pool_project_genie"
@@ -320,9 +321,30 @@ object PlanPresets {
                 secondaryBurnScale = 1.0,
                 isLockedOnCurrentPlan = !hasUltra,
                 isSharedAcrossModels = false,
-                notesTh = "สร้างโลก 3D โต้ตอบได้ (เฉพาะแพ็กเกจ Google AI Ultra)"
+                notesTh = "สร้างโลก 3D โต้ตอบได้ (เฉพาะแพ็กเกจ Google AI Ultra • UI-Only)"
+            ),
+            QuotaPool(
+                poolId = POOL_VERTEX_AI,
+                category = ServiceCategory.OTHERS,
+                titleTh = "Vertex AI (GCP Cloud Monitoring)",
+                unitNameTh = "RPM",
+                usedUnits = 0.0,
+                limitUnits = 300.0,
+                windowType = QuotaWindowType.DAILY,
+                resetEpochMillis = resetDaily,
+                isSharedAcrossModels = false,
+                notesTh = "ดึง Peak/Limit และ Token Count จริงจาก Google Cloud Monitoring API (aiplatform.googleapis.com)",
+                sourceKind = com.catnip.quota.model.PoolSourceKind.LIVE_GCP_API,
+                hasVerifiedData = false
             )
-        )
+        ).map { pool ->
+            val kind = when (pool.poolId) {
+                POOL_AGY_GEMINI, POOL_AGY_CLAUDE -> com.catnip.quota.model.PoolSourceKind.LIVE_CLI
+                POOL_VERTEX_AI, POOL_AI_STUDIO -> com.catnip.quota.model.PoolSourceKind.LIVE_GCP_API
+                else -> com.catnip.quota.model.PoolSourceKind.UI_ONLY
+            }
+            pool.copy(sourceKind = kind)
+        }
     }
 
     /**

@@ -91,17 +91,25 @@ enum class QuotaHealth {
     LOCKED
 }
 
+@Serializable
+enum class PoolSourceKind(val badgeTh: String, val shortTag: String) {
+    LIVE_CLI("🟢 LIVE CLI", "CLI"),
+    LIVE_GCP_API("🟢 LIVE GCP", "GCP"),
+    EXTENSION("🧩 EXT SYNC", "EXT"),
+    UI_ONLY("📋 UI-ONLY", "UI")
+}
+
 /**
  * Represents a TRUE underlying quota pool in Google's ecosystem.
  * Supports DUAL simultaneous rate-limit windows per pool (e.g., 5-hour rolling window + Weekly cap,
- * or Daily limit + Monthly cap) so both quotas are tracked and displayed side-by-side!
+ * or Daily limit + Monthly cap) plus strict v2.0.0 source ownership badges!
  */
 @Serializable
 data class QuotaPool(
     val poolId: String,
     val category: ServiceCategory,
     val titleTh: String,
-    val unitNameTh: String, // e.g., "CU", "% Pool", "เครดิต", "คำสั่ง", "req", "ภาพ"
+    val unitNameTh: String, // e.g., "CU", "% Pool", "เครดิต", "คำสั่ง", "req", "ภาพ", "RPM"
     val usedUnits: Double,
     val limitUnits: Double,
     val windowType: QuotaWindowType,
@@ -114,8 +122,16 @@ data class QuotaPool(
     val secondaryBurnScale: Double = 1.0,
     val isLockedOnCurrentPlan: Boolean = false,
     val isSharedAcrossModels: Boolean = true,
-    val notesTh: String = ""
+    val notesTh: String = "",
+    val sourceKind: PoolSourceKind = PoolSourceKind.UI_ONLY,
+    val hasVerifiedData: Boolean = false,
+    val gcpDetailLine: String = ""
 ) {
+    val displaySourceBadgeTh: String
+        get() = if (hasVerifiedData) sourceKind.badgeTh
+        else if (sourceKind == PoolSourceKind.UI_ONLY) "📋 UI-ONLY • N/A"
+        else "${sourceKind.shortTag} • N/A"
+
     val hasSecondaryWindow: Boolean
         get() = secondaryWindowType != null && secondaryLimitUnits > 0.0
 
@@ -255,6 +271,10 @@ data class AccountProfile(
     val storageUsedTb: Double = 1.2,
     val storageLimitTb: Double = 5.0,
     val geminiApiKey: String = "",
+    val gcpProjectId: String = "",
+    val gcpAccessToken: String = "",
+    val pcLanSyncUrl: String = "",
+    val pcLanSyncToken: String = "",
     val lastSyncedEpochMillis: Long = System.currentTimeMillis()
 )
 

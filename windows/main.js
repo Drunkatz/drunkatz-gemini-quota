@@ -24,6 +24,9 @@ let idleMonitorTimer = null;
 let browserSyncServer = null;
 let browserSyncPort = 47821;
 let lastExtensionSyncAt = 0;
+let lanSyncServer = null;
+let lanSyncPort = 47822;
+let lastQuotaSnapshotJson = null;
 let clipboardTimer = null;
 let clipboardWatchUntil = 0;
 let lastClipboardText = '';
@@ -59,7 +62,12 @@ function readWindowPrefs() {
     screensaverEnabled: true,
     screensaverIdleMinutes: 3,
     bubbleX: null,
-    bubbleY: null
+    bubbleY: null,
+    lanSyncEnabled: false,
+    lanSyncToken: '',
+    gcpProjectId: '',
+    gcpAccessToken: '',
+    gcpWindowMinutes: 60
   };
   try {
     const file = getPrefsPath();
@@ -75,7 +83,15 @@ function readWindowPrefs() {
             ? data.screensaverIdleMinutes
             : defaults.screensaverIdleMinutes,
         bubbleX: typeof data.bubbleX === 'number' && Number.isFinite(data.bubbleX) ? Math.round(data.bubbleX) : null,
-        bubbleY: typeof data.bubbleY === 'number' && Number.isFinite(data.bubbleY) ? Math.round(data.bubbleY) : null
+        bubbleY: typeof data.bubbleY === 'number' && Number.isFinite(data.bubbleY) ? Math.round(data.bubbleY) : null,
+        lanSyncEnabled: typeof data.lanSyncEnabled === 'boolean' ? data.lanSyncEnabled : defaults.lanSyncEnabled,
+        lanSyncToken: typeof data.lanSyncToken === 'string' ? data.lanSyncToken : defaults.lanSyncToken,
+        gcpProjectId: typeof data.gcpProjectId === 'string' ? data.gcpProjectId : defaults.gcpProjectId,
+        gcpAccessToken: typeof data.gcpAccessToken === 'string' ? data.gcpAccessToken : defaults.gcpAccessToken,
+        gcpWindowMinutes:
+          typeof data.gcpWindowMinutes === 'number' && data.gcpWindowMinutes >= 5
+            ? data.gcpWindowMinutes
+            : defaults.gcpWindowMinutes
       };
     }
     // Migrate legacy autostart config if present
@@ -1132,6 +1148,285 @@ function runAgyUsageLive() {
   })();
 }
 
+function getLocalLanIps() {
+  const ips = [];
+  try {
+    const ifaces = os.networkInterfaces();
+    for (const list of Object.values(ifaces)) {
+      for (const info of list || []) {
+        if (info && info.family === 'IPv4' && !info.internal && info.address) {
+          ips.push(info.address);
+        }
+      }
+    }
+  } catch (_) {}
+  return ips;
+}
+
+function stopLanSyncServer() {
+  if (lanSyncServer) {
+    try { lanSyncServer.close(); } catch (_) {}
+    lanSyncServer = null;
+  }
+}
+
+function startLanSyncServer() {
+  stopLanSyncServer();
+  const prefs = readWindowPrefs();
+  if (!prefs.lanSyncEnabled) return false;
+  try {
+    lanSyncServer = http.createServer((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      const reqUrl = String(req.url || '/');
+      if (prefs.lanSyncToken) {
+        const authHdr = String(req.headers.authorization || '');
+        const tokenOk = authHdr === `Bearer ${prefs.lanSyncToken}` || reqUrl.includes(`token=${encodeURIComponent(prefs.lanSyncToken)}`);
+        if (!tokenOk) {
+          res.writeHead(401);
+          res.end(JSON.stringify({ ok: false, error: 'unauthorized' }));
+          return;
+        }
+      }
+      if (req.method === 'GET' && (reqUrl.startsWith('/quota.json') || reqUrl === '/health')) {
+        if (reqUrl === '/health') {
+          res.writeHead(200);
+          res.end(JSON.stringify({ ok: true, service: 'catnip-lan-bridge', version: app.getVersion(), updatedAt: Date.now() }));
+          return;
+        }
+        const payload = lastQuotaSnapshotJson || {
+          ok: true,
+          version: app.getVersion(),
+          generatedAt: new Date().toISOString(),
+          agy: null,
+          gcp: null,
+          note: 'No snapshot pushed yet from renderer'
+        };
+        res.writeHead(200);
+        res.end(JSON.stringify(payload, null, 2));
+        return;
+      }
+      res.writeHead(404);
+      res.end(JSON.stringify({ ok: false, error: 'not_found' }));
+    });
+    lanSyncServer.on('error', () => { lanSyncServer = null; });
+    lanSyncServer.listen(lanSyncPort, '0.0.0.0');
+    return true;
+  } catch (_) {
+    lanSyncServer = null;
+    return false;
+  }
+}
+
+function getLanSyncStatus() {
+  const prefs = readWindowPrefs();
+  const ips = getLocalLanIps();
+  return {
+    enabled: Boolean(prefs.lanSyncEnabled),
+    running: Boolean(lanSyncServer),
+    port: lanSyncPort,
+    hasToken: Boolean(prefs.lanSyncToken),
+    token: prefs.lanSyncToken || '',
+    urls: ips.map((ip) => `http://${ip}:${lanSyncPort}/quota.json`)
+  };
+}
+
+function runExecCmd(cmd, args, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: timeoutMs, windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      resolve({ ok: !err, stdout: String(stdout || '').trim(), stderr: String(stderr || '').trim() });
+    });
+  });
+}
+
+async function detectGcpProject(explicitProject) {
+  if (explicitProject && String(explicitProject).trim()) return String(explicitProject).trim();
+  for (const k of ['GOOGLE_CLOUD_PROJECT', 'GCLOUD_PROJECT', 'GCP_PROJECT', 'GCP_PROJECT_ID']) {
+    if (process.env[k] && process.env[k].trim()) return process.env[k].trim();
+  }
+  const r = await runExecCmd(process.platform === 'win32' ? 'gcloud.cmd' : 'gcloud', ['config', 'get-value', 'project'], 10000);
+  if (r.ok && r.stdout && r.stdout !== '(unset)') return r.stdout.split(/\r?\n/)[0].trim();
+  return '';
+}
+
+async function getGcpAccessToken(explicitToken) {
+  if (explicitToken && String(explicitToken).trim()) return String(explicitToken).trim();
+  const gBin = process.platform === 'win32' ? 'gcloud.cmd' : 'gcloud';
+  for (const args of [['auth', 'application-default', 'print-access-token'], ['auth', 'print-access-token']]) {
+    const r = await runExecCmd(gBin, args, 15000);
+    if (r.ok && r.stdout) return r.stdout.split(/\r?\n/)[0].trim();
+  }
+  return '';
+}
+
+function httpsGetJson(fullUrl, bearerToken, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(fullUrl);
+    const req = https.request(
+      {
+        hostname: parsed.hostname,
+        path: parsed.pathname + parsed.search,
+        method: 'GET',
+        timeout: timeoutMs,
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+          Accept: 'application/json'
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          if ((res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300) {
+            try { resolve(JSON.parse(text)); } catch (e) { reject(e); }
+          } else {
+            reject(new Error(`HTTP ${res.statusCode}: ${text.slice(0, 140)}`));
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+    req.end();
+  });
+}
+
+async function queryMonitoringSeries(projectId, token, metricFilter, minutes, alignmentPeriod = '60s', aligner = 'ALIGN_SUM') {
+  const end = new Date();
+  const start = new Date(end.getTime() - minutes * 60 * 1000);
+  const params = new URLSearchParams({
+    filter: metricFilter,
+    'interval.startTime': start.toISOString(),
+    'interval.endTime': end.toISOString(),
+    'aggregation.alignmentPeriod': alignmentPeriod,
+    'aggregation.perSeriesAligner': aligner,
+    pageSize: '200'
+  });
+  const baseUrl = `https://monitoring.googleapis.com/v3/projects/${encodeURIComponent(projectId)}/timeSeries?${params.toString()}`;
+  const out = [];
+  let nextToken = '';
+  for (let page = 0; page < 4; page++) {
+    const url = nextToken ? `${baseUrl}&pageToken=${encodeURIComponent(nextToken)}` : baseUrl;
+    const payload = await httpsGetJson(url, token);
+    if (Array.isArray(payload.timeSeries)) out.push(...payload.timeSeries);
+    nextToken = payload.nextPageToken || '';
+    if (!nextToken) break;
+  }
+  return out;
+}
+
+function pointValue(pt) {
+  const v = pt && pt.value ? pt.value : {};
+  if (typeof v.doubleValue === 'number') return v.doubleValue;
+  if (v.int64Value !== undefined) return Number(v.int64Value) || 0;
+  return null;
+}
+
+async function fetchGcpMonitoringLive(opts = {}) {
+  const prefs = readWindowPrefs();
+  const projectId = await detectGcpProject(opts.gcpProjectId || prefs.gcpProjectId);
+  if (!projectId) {
+    return { status: 'unavailable', projectId: '', error: 'ยังไม่ได้ตั้งค่า GCP Project ID', quotas: [], tokens: [] };
+  }
+  const token = await getGcpAccessToken(opts.gcpAccessToken || prefs.gcpAccessToken);
+  if (!token) {
+    return { status: 'unavailable', projectId, error: 'ไม่พบ GCP Access Token (ใส่ Token หรือรัน gcloud auth application-default login)', quotas: [], tokens: [] };
+  }
+  const minutes = Math.max(5, Number(opts.gcpWindowMinutes || prefs.gcpWindowMinutes || 60));
+  const services = [
+    { label: 'Vertex AI', service: 'aiplatform.googleapis.com' },
+    { label: 'Gemini API (GCP)', service: 'generativelanguage.googleapis.com' }
+  ];
+  const quotas = [];
+  const tokens = [];
+  const errors = [];
+
+  for (const { label, service } of services) {
+    try {
+      const usageFilter = `metric.type="serviceruntime.googleapis.com/quota/rate/net_usage" AND resource.type="consumer_quota" AND resource.labels.service="${service}"`;
+      const limitFilter = `metric.type="serviceruntime.googleapis.com/quota/limit" AND resource.type="consumer_quota" AND resource.labels.service="${service}"`;
+      const usageSeries = await queryMonitoringSeries(projectId, token, usageFilter, minutes, '60s', 'ALIGN_SUM');
+      const limitSeries = await queryMonitoringSeries(projectId, token, limitFilter, Math.max(minutes, 1440), '3600s', 'ALIGN_MAX');
+
+      const limitMap = new Map();
+      for (const ts of limitSeries) {
+        const key = `${ts.metric?.labels?.quota_metric || ''}|${ts.resource?.labels?.location || 'global'}`;
+        const val = ts.points?.[0] ? pointValue(ts.points[0]) : null;
+        if (val !== null && val > 0) {
+          if (!limitMap.has(key) || val < limitMap.get(key)) limitMap.set(key, val);
+        }
+      }
+
+      for (const ts of usageSeries) {
+        const qm = ts.metric?.labels?.quota_metric || 'unknown';
+        const loc = ts.resource?.labels?.location || 'global';
+        const pts = Array.isArray(ts.points) ? ts.points : [];
+        const latest = pts[0] ? (pointValue(pts[0]) || 0) : 0;
+        let peak = 0;
+        for (const p of pts) {
+          const pv = pointValue(p) || 0;
+          if (pv > peak) peak = pv;
+        }
+        const limitVal = limitMap.get(`${qm}|${loc}`) ?? null;
+        const pctUsed = limitVal && limitVal > 0 ? Math.round((peak / limitVal) * 1000) / 10 : null;
+        quotas.push({
+          serviceLabel: label,
+          service,
+          metric: qm.replace(`${service}/`, ''),
+          location: loc,
+          latestRpm: latest,
+          peakRpm: peak,
+          limit: limitVal,
+          pctUsed
+        });
+      }
+    } catch (e) {
+      errors.push(`${label}: ${e.message || 'error'}`);
+    }
+  }
+
+  try {
+    const tokenSeries = await queryMonitoringSeries(
+      projectId,
+      token,
+      'metric.type="aiplatform.googleapis.com/publisher/online_serving/token_count"',
+      minutes,
+      '60s',
+      'ALIGN_SUM'
+    );
+    const agg = new Map();
+    for (const ts of tokenSeries) {
+      const model = ts.resource?.labels?.model_user_id || ts.metric?.labels?.model_id || 'unknown';
+      const loc = ts.resource?.labels?.location || 'global';
+      const tType = ts.metric?.labels?.type || 'total';
+      const key = `${model}|${loc}|${tType}`;
+      let sum = 0;
+      for (const p of ts.points || []) sum += pointValue(p) || 0;
+      agg.set(key, (agg.get(key) || 0) + sum);
+    }
+    for (const [k, total] of agg.entries()) {
+      const [model, location, type] = k.split('|');
+      tokens.push({ model, location, type, tokens: Math.round(total) });
+    }
+    tokens.sort((a, b) => b.tokens - a.tokens);
+  } catch (e) {
+    if (!String(e.message || '').includes('HTTP 404')) {
+      errors.push(`Vertex tokens: ${e.message || 'error'}`);
+    }
+  }
+
+  quotas.sort((a, b) => ((b.pctUsed ?? -1) - (a.pctUsed ?? -1)) || (b.peakRpm - a.peakRpm));
+  return {
+    status: errors.length === 0 || quotas.length > 0 || tokens.length > 0 ? 'ok' : 'error',
+    projectId,
+    windowMinutes: minutes,
+    error: errors.length ? errors.join('; ') : null,
+    quotas,
+    tokens
+  };
+}
+
 ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   const apiKey = String(opts?.apiKey || '').trim();
   const local = scanLocalTelemetry();
@@ -1152,23 +1447,85 @@ ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   // Official Antigravity CLI live quota sync (`agy usage --json`)!
   const agyLive = await runAgyUsageLive();
   if (agyLive.ok && agyLive.text) {
-    rawTexts.push({ url: 'https://antigravity.google/cli-usage', text: agyLive.text });
+    rawTexts.push({ url: 'cli://agy-usage-json', text: agyLive.text });
     sources.push('agy usage (Live CLI)');
   }
+
+  // Official Google Cloud Monitoring API v3 (Vertex AI & Gemini API real RPM/TPM + Tokens)!
+  let gcpMonitoring = null;
+  try {
+    const gcp = await fetchGcpMonitoringLive({
+      gcpProjectId: opts?.gcpProjectId,
+      gcpAccessToken: opts?.gcpAccessToken,
+      gcpWindowMinutes: opts?.gcpWindowMinutes
+    });
+    if (gcp && gcp.status === 'ok') {
+      gcpMonitoring = gcp;
+      sources.push(`GCP Monitoring (${gcp.projectId})`);
+    } else if (opts?.gcpProjectId) {
+      gcpMonitoring = gcp;
+    }
+  } catch (_) {}
 
   return {
     ok: true,
     syncedAt: Date.now(),
-    signedIn: bridgeSt.extensionConnected || agyLive.ok,
+    signedIn: bridgeSt.extensionConnected || agyLive.ok || (gcpMonitoring && gcpMonitoring.status === 'ok'),
     agyCliSynced: agyLive.ok,
     bridgeStatus: bridgeSt,
+    lanStatus: getLanSyncStatus(),
     sources,
     rawTexts,
     apiProbe,
+    gcpMonitoring,
     androidStudioCallsToday: local.androidStudioCallsToday,
     androidStudio429: local.androidStudio429
   };
 });
+
+ipcMain.handle('catnip:get-lan-sync-status', () => getLanSyncStatus());
+ipcMain.handle('catnip:set-lan-sync', (_event, opts) => {
+  const patch = {};
+  if (typeof opts?.enabled === 'boolean') patch.lanSyncEnabled = opts.enabled;
+  if (typeof opts?.token === 'string') patch.lanSyncToken = opts.token.trim();
+  saveWindowPrefs(patch);
+  if (patch.lanSyncEnabled === false) stopLanSyncServer();
+  else startLanSyncServer();
+  return getLanSyncStatus();
+});
+ipcMain.handle('catnip:push-lan-snapshot', (_event, snapshot) => {
+  if (snapshot && typeof snapshot === 'object') {
+    lastQuotaSnapshotJson = {
+      ...snapshot,
+      version: app.getVersion(),
+      generatedAt: new Date().toISOString()
+    };
+  }
+  return true;
+});
+ipcMain.handle('catnip:get-gcp-prefs', () => {
+  const p = readWindowPrefs();
+  return {
+    gcpProjectId: p.gcpProjectId || '',
+    gcpAccessToken: p.gcpAccessToken || '',
+    gcpWindowMinutes: p.gcpWindowMinutes || 60
+  };
+});
+ipcMain.handle('catnip:set-gcp-prefs', (_event, partial) => {
+  const patch = {};
+  if (typeof partial?.gcpProjectId === 'string') patch.gcpProjectId = partial.gcpProjectId.trim();
+  if (typeof partial?.gcpAccessToken === 'string') patch.gcpAccessToken = partial.gcpAccessToken.trim();
+  if (typeof partial?.gcpWindowMinutes === 'number' && partial.gcpWindowMinutes >= 5) {
+    patch.gcpWindowMinutes = Math.round(partial.gcpWindowMinutes);
+  }
+  const next = saveWindowPrefs(patch);
+  return {
+    gcpProjectId: next.gcpProjectId,
+    gcpAccessToken: next.gcpAccessToken,
+    gcpWindowMinutes: next.gcpWindowMinutes
+  };
+});
+ipcMain.handle('catnip:fetch-gcp-monitoring', (_event, opts) => fetchGcpMonitoringLive(opts || {}));
 
 function sendLockScreenAlert(payload) {
   try {
@@ -1571,6 +1928,7 @@ if (!IS_NATIVE_SCR_MODE) {
 app.on('before-quit', () => {
   isQuitting = true;
   closeScreensaver();
+  stopLanSyncServer();
   if (idleMonitorTimer) clearInterval(idleMonitorTimer);
   if (clipboardTimer) clearInterval(clipboardTimer);
   if (browserSyncServer) {
@@ -1610,6 +1968,7 @@ app.whenReady().then(() => {
   createTray();
   startTelemetryFileWatcher();
   startBrowserSyncBridge();
+  startLanSyncServer();
   startIdleMonitor();
   // Quiet automatic GitHub OTA check 10 seconds after startup
   setTimeout(() => runOtaCheck(true), 10000);

@@ -194,6 +194,52 @@ assert.strictEqual(Math.round(engine.primaryRatio(agyCJson) * 100), 75);
 assert.strictEqual(Math.round(engine.secondaryRatio(agyCJson) * 100), 60);
 assert.strictEqual(Math.round(engine.primaryRemaining(flowJson)), 420);
 
-console.log('ALL 16 DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-JSON, STORE-GUARD & OTA TESTS PASSED! 🌿🐱');
+// 17. v2.0.0 Strict Source-to-Pool Ownership, modelGroups + aiCredits.available JSON & UI-Only separation
+const v2State = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, false) };
+assert(v2State.pools.every((p) => p.hasVerifiedData === false), 'Unsynced pools must default to hasVerifiedData=false (N/A, no fake 100%)');
+assert.strictEqual(engine.sourceBadgeFor(v2State.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP)).verified, false);
+const v2AgyJson = JSON.stringify({
+  modelGroups: [
+    { name: 'Gemini Models (Flash/Pro)', remainingFraction: 0.58, resetAt: '14:15' },
+    { name: 'Partner Models (Claude/GPT)', remainingFraction: 0.22, resetAt: '14:15' }
+  ],
+  aiCredits: { available: 850 }
+});
+const rV2Agy = engine.importUsageText(v2AgyJson, v2State, {
+  now: t0,
+  sourceUrl: 'cli://agy-usage-json',
+  sourceLabel: '🟢 LIVE CLI • agy'
+});
+assert(rV2Agy.count >= 3, 'Must parse modelGroups + aiCredits.available');
+const v2G = v2State.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+const v2C = v2State.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_CLAUDE);
+const v2Gem = v2State.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP);
+assert.strictEqual(Math.round(engine.primaryRatio(v2G) * 100), 58);
+assert.strictEqual(Math.round(engine.primaryRatio(v2C) * 100), 22);
+assert.strictEqual(v2G.hasVerifiedData, true);
+assert.strictEqual(v2G.sourceKind, engine.SOURCE_KINDS.LIVE_CLI);
+assert.strictEqual(v2Gem.hasVerifiedData, false, 'agy usage --json must NEVER mark Gemini App as verified');
+
+// 18. v2.0.0 Google Cloud Monitoring API v3 (Vertex AI & Gemini API RPM/Limit + Tokens)
+const rGcp = engine.applyGcpMonitoring(v2State, {
+  status: 'ok',
+  projectId: 'demo-ai-project',
+  quotas: [
+    { service: 'aiplatform.googleapis.com', metric: 'online_prediction_requests_per_base_model', location: 'us-central1', peakRpm: 210, limit: 300, pctUsed: 70 },
+    { service: 'generativelanguage.googleapis.com', metric: 'generate_content_paid_tier_input_token_count', location: 'global', peakRpm: 240000, limit: 1000000, pctUsed: 24 }
+  ],
+  tokens: [{ model: 'gemini-3.1-pro', location: 'us-central1', type: 'input', tokens: 482100 }]
+}, t0);
+assert.strictEqual(rGcp.count, 2, 'Must update both VERTEX_AI and AI_STUDIO from GCP Monitoring');
+const v2Vertex = v2State.pools.find((p) => p.poolId === engine.POOL_IDS.VERTEX_AI);
+assert.strictEqual(v2Vertex.hasVerifiedData, true);
+assert.strictEqual(v2Vertex.sourceKind, engine.SOURCE_KINDS.LIVE_GCP_API);
+assert.strictEqual(Math.round(engine.primaryRatio(v2Vertex) * 100), 30, '210/300 used = 30% remaining');
+assert.strictEqual(v2Vertex.gcpMeta.tokens[0].tokens, 482100);
+const v2Report = engine.analyze(v2State);
+assert(v2Report.livePools.length >= 3 && v2Report.uiOnlyPools.length >= 3, 'Must separate livePools vs uiOnlyPools');
+assert.strictEqual(v2Report.verifiedCount, 5, 'Should count exactly 5 verified pools (AGY G, AGY C, Credits, Vertex, Gemini API)');
+
+console.log('ALL 18 V2.0.0 DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-JSON, GCP-MONITORING, STRICT-OWNERSHIP & OTA TESTS PASSED! 🌿🐱');
 
 

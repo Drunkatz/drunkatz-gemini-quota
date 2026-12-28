@@ -75,11 +75,13 @@ fun AccountSyncScreen(
     )
 
     val officialDashboards = listOf(
-        "Google One AI Credits & Activity จริง (Live Sync)" to "https://one.google.com/ai/activity",
-        "Antigravity Usage & Models (Settings > Usage)" to "https://antigravity.google/",
-        "Google Flow Veo Credits (Live Sync)" to "https://flow.google.com/",
-        "NotebookLM Gemini Notebook (Live Sync)" to "https://notebooklm.google.com",
-        "Google AI Studio API Rate Limits (Live Sync)" to "https://aistudio.google.com/rate-limit",
+        "✨ Gemini App Usage (UI-Only)" to "https://gemini.google.com/usage",
+        "🔑 Google AI Studio Projects (UI-Only)" to "https://aistudio.google.com/projects",
+        "💎 Google One AI Activity (Live Sync)" to "https://one.google.com/ai/activity",
+        "🚀 Antigravity Usage (Settings > Usage)" to "https://antigravity.google/",
+        "🎬 Google Flow Veo Credits (UI-Only)" to "https://flow.google.com/",
+        "📓 NotebookLM Gemini Notebook (UI-Only)" to "https://notebooklm.google.com",
+        "AI Studio API Rate Limits" to "https://aistudio.google.com/rate-limit",
         "Android Studio Gemini API & Quotas" to "https://developer.android.com/studio/preview/gemini"
     )
 

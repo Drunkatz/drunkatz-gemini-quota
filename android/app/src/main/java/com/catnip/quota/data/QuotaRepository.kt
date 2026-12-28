@@ -861,6 +861,110 @@ class QuotaRepository(private val appContext: Context) {
         if (apiSummary.isNotEmpty()) apiSummary else "🔄 รีเฟรชสถานะโควต้า + Widget เรียบร้อย!"
     }
 
+    fun saveV2SyncConfig(
+        gcpProjectId: String,
+        gcpAccessToken: String,
+        pcLanSyncUrl: String,
+        pcLanSyncToken: String
+    ) {
+        mutateAndSave { current ->
+            current.copy(
+                account = current.account.copy(
+                    gcpProjectId = gcpProjectId.trim(),
+                    gcpAccessToken = gcpAccessToken.trim(),
+                    pcLanSyncUrl = pcLanSyncUrl.trim(),
+                    pcLanSyncToken = pcLanSyncToken.trim()
+                )
+            )
+        }
+    }
+
+    suspend fun syncFromPcLan(): String = withContext(Dispatchers.IO) {
+        val acct = _state.value.account
+        val res = com.catnip.quota.sync.PcLanSyncClient.fetchSnapshot(acct.pcLanSyncUrl, acct.pcLanSyncToken)
+        if (!res.ok) {
+            mutateAndSave { it.copy(lastSyncMessageTh = "⚠️ ${res.error}") }
+            return@withContext "⚠️ ${res.error}"
+        }
+        val byId = res.pools.associateBy { it.poolId }
+        var applied = 0
+        mutateAndSave { current ->
+            val updatedPools = (current.realPoolsBackup ?: current.pools).map { p ->
+                val snap = byId[p.poolId] ?: return@map p
+                if (p.isLockedOnCurrentPlan || !snap.hasVerifiedData) return@map p
+                val kind = runCatching { com.catnip.quota.model.PoolSourceKind.valueOf(snap.sourceKind) }
+                    .getOrDefault(p.sourceKind)
+                val rem1 = p.limitUnits * (snap.primaryPct.coerceIn(0.0, 100.0) / 100.0)
+                val secUsed = if (p.hasSecondaryWindow && snap.secondaryPct != null) {
+                    val rem2 = p.secondaryLimitUnits * (snap.secondaryPct.coerceIn(0.0, 100.0) / 100.0)
+                    (p.secondaryLimitUnits - rem2).coerceIn(0.0, p.secondaryLimitUnits)
+                } else {
+                    p.secondaryUsedUnits
+                }
+                applied++
+                p.copy(
+                    usedUnits = (p.limitUnits - rem1).coerceIn(0.0, p.limitUnits),
+                    secondaryUsedUnits = secUsed,
+                    resetEpochMillis = if (snap.resetAt > 0L) snap.resetAt else p.resetEpochMillis,
+                    secondaryResetEpochMillis = if (snap.secondaryResetAt > 0L) snap.secondaryResetAt else p.secondaryResetEpochMillis,
+                    sourceKind = kind,
+                    hasVerifiedData = true,
+                    gcpDetailLine = snap.gcpDetailLine
+                )
+            }
+            current.copy(
+                pools = updatedPools,
+                syncSourceLabelTh = "🟢 LIVE PC LAN (${res.version.ifEmpty { "v2" }})",
+                lastSyncMessageTh = "✅ ซิงค์จาก PC Windows สำเร็จ $applied Pool!",
+                hasSyncedRealData = applied > 0 || current.hasSyncedRealData,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+        "✅ ซิงค์จาก PC Windows สำเร็จ $applied Pool!"
+    }
+
+    suspend fun syncFromGcpMonitoring(): String = withContext(Dispatchers.IO) {
+        val acct = _state.value.account
+        val res = com.catnip.quota.sync.GcpMonitoringClient.fetchLive(acct.gcpProjectId, acct.gcpAccessToken)
+        if (!res.ok) {
+            mutateAndSave { it.copy(lastSyncMessageTh = "⚠️ GCP Monitoring: ${res.error}") }
+            return@withContext "⚠️ GCP Monitoring: ${res.error}"
+        }
+        var applied = 0
+        mutateAndSave { current ->
+            val updatedPools = (current.realPoolsBackup ?: current.pools).map { p ->
+                val svc = when (p.poolId) {
+                    PlanPresets.POOL_VERTEX_AI -> "aiplatform.googleapis.com"
+                    PlanPresets.POOL_AI_STUDIO -> "generativelanguage.googleapis.com"
+                    else -> null
+                } ?: return@map p
+                val top = res.quotas.firstOrNull { it.service == svc } ?: return@map p
+                val lim = if (top.limit != null && top.limit > 0.0) top.limit else p.limitUnits
+                val used = if (top.limit != null && top.limit > 0.0) {
+                    top.peakRpm.coerceIn(0.0, lim)
+                } else if (top.pctUsed != null) {
+                    (lim * (top.pctUsed / 100.0)).coerceIn(0.0, lim)
+                } else p.usedUnits
+                applied++
+                p.copy(
+                    limitUnits = lim,
+                    usedUnits = used,
+                    sourceKind = com.catnip.quota.model.PoolSourceKind.LIVE_GCP_API,
+                    hasVerifiedData = true,
+                    gcpDetailLine = "☁️ ${top.metric} (${top.location}) Peak ${top.peakRpm.toInt()}/${top.limit?.toInt() ?: "-"}"
+                )
+            }
+            current.copy(
+                pools = updatedPools,
+                syncSourceLabelTh = "🟢 LIVE GCP • ${res.projectId}",
+                lastSyncMessageTh = "✅ ดึง GCP Monitoring (${res.projectId}) สำเร็จ $applied Pool!",
+                hasSyncedRealData = applied > 0 || current.hasSyncedRealData,
+                account = current.account.copy(lastSyncedEpochMillis = System.currentTimeMillis())
+            )
+        }
+        "✅ ดึง GCP Monitoring (${res.projectId}) สำเร็จ $applied Pool!"
+    }
+
     suspend fun askAdvisor(question: String): String {
         val userMsg = AdvisorMessage(
             id = UUID.randomUUID().toString(),
