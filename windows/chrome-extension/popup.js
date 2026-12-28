@@ -30,6 +30,10 @@ syncBtn.addEventListener('click', async () => {
       statusEl.textContent = '⚠️ ไม่พบข้อความโควต้าบนหน้านี้';
       return;
     }
+    if (/\/ai\/credits(?:\?|$|\/)|\/docs\/|\/about\/|\/terms/i.test(result.url || '')) {
+      statusEl.textContent = '⚠️ หน้านี้คือหน้าซื้อเครดิต/เอกสาร ไม่ใช่หน้าโควต้า — กดปุ่ม 💎 AI Activity หรือ 🚀 Antigravity ด้านล่างแทนครับ';
+      return;
+    }
     chrome.runtime.sendMessage(
       {
         type: 'CATNIP_SYNC',

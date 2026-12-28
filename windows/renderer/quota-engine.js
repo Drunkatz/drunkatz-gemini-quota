@@ -723,6 +723,16 @@
     if (!text) return { count: 0, updates: [], msg: 'ยังไม่มีข้อความสำหรับนำเข้า' };
     const now = opts.now || Date.now();
     const sourceUrl = String(opts.sourceUrl || '').toLowerCase();
+
+    // Never parse store/top-up pages (e.g. one.google.com/ai/credits) or static docs pages (/docs/, /about/) as live quota!
+    if (/\/ai\/credits(?:\/|\?|$)|\/docs\/|\/about\/|\/terms/i.test(sourceUrl)) {
+      return {
+        count: 0,
+        updates: [],
+        msg: 'หน้านี้เป็นหน้าซื้อเครดิต/เอกสาร (ไม่ใช่หน้าตรวจโควต้า) — กรุณาใช้ one.google.com/ai/activity, flow.google.com หรือ antigravity.google (Settings > Usage) ครับ'
+      };
+    }
+
     let count = 0;
     const updates = [];
 
@@ -763,22 +773,125 @@
       else p.resetAt = now + msFromNow;
     };
 
-    // 1. Real Google One / Flow AI Credits patterns (e.g. "720 / 1,000 AI credits", "720 credits remaining", "เหลือ 720 เครดิต")
+    const setResetEpoch = (poolId, epochMs, secondary = false) => {
+      if (typeof epochMs === 'number' && epochMs > now) {
+        setReset(poolId, epochMs - now, secondary);
+      }
+    };
+
+    // 0. Structured JSON parser for official `agy usage --json` & live-telemetry.json!
+    let parsedStructuredJson = false;
+    if ((text.startsWith('{') && text.endsWith('}')) || (text.startsWith('[') && text.endsWith(']'))) {
+      try {
+        const doc = JSON.parse(text);
+        const parseResetVal = (val) => {
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            return val > 1e12 ? val : (val > 1e9 ? val * 1000 : now + val * 1000);
+          }
+          if (typeof val === 'string') {
+            const dur = parseResetDurationMs(val.startsWith('Resets') ? val : `Resets in ${val}`);
+            if (dur) return now + dur;
+            const parsedDate = Date.parse(val);
+            if (!Number.isNaN(parsedDate) && parsedDate > now) return parsedDate;
+          }
+          return null;
+        };
+
+        const walk = (node, groupHint = '', keyName = '') => {
+          if (!node || typeof node !== 'object') return;
+          if (Array.isArray(node)) {
+            for (const item of node) walk(item, groupHint, keyName);
+            return;
+          }
+
+          // Check AI credits balance fields
+          for (const k of ['availableCredits', 'remainingCredits', 'aiCredits', 'creditsRemaining', 'credits_remaining', 'available_ai_credits']) {
+            if (typeof node[k] === 'number' && node[k] >= 0 && node[k] <= 200000) {
+              setAbs(POOL_IDS.FLOW_CREDITS, node[k], 'AI Credits');
+              parsedStructuredJson = true;
+            }
+          }
+
+          const gText = `${groupHint} ${node.group || ''} ${node.modelGroup || ''} ${node.model_group || ''} ${node.model || ''} ${node.name || ''} ${node.label || ''} ${node.id || ''}`.toLowerCase();
+          const wText = `${keyName} ${node.window || ''} ${node.limitType || ''} ${node.limit_type || ''} ${node.period || ''} ${node.windowLabel || ''} ${node.name || ''} ${node.label || ''}`.toLowerCase();
+
+          let pctVal = null;
+          for (const k of ['remainingPercent', 'remaining_percent', 'percentRemaining', 'percent_remaining', 'leftPercent', 'left_percent', 'remainingPct']) {
+            if (typeof node[k] === 'number' && Number.isFinite(node[k])) {
+              pctVal = node[k] <= 1 && node[k] > 0 && k.includes('Ratio') ? node[k] * 100 : node[k];
+              break;
+            }
+          }
+          if (pctVal === null) {
+            for (const k of ['remainingFraction', 'remaining_fraction', 'remainingRatio', 'remaining_ratio']) {
+              if (typeof node[k] === 'number' && Number.isFinite(node[k])) {
+                pctVal = node[k] <= 1 ? node[k] * 100 : node[k];
+                break;
+              }
+            }
+          }
+          if (pctVal === null) {
+            for (const k of ['usedPercent', 'used_percent', 'percentUsed', 'used_percentage']) {
+              if (typeof node[k] === 'number' && Number.isFinite(node[k])) {
+                pctVal = 100 - node[k];
+                break;
+              }
+            }
+          }
+
+          if (pctVal !== null) {
+            const isClaude = /(claude|anthropic|opus|sonnet|third[_ -]?party|partner|gpt)/i.test(gText);
+            const isGemini = /(gemini|google|neon|carbon|helium|hydrogen)/i.test(gText) || !isClaude;
+            const poolId = isClaude ? POOL_IDS.AGY_CLAUDE : (isGemini ? POOL_IDS.AGY_GEMINI : null);
+            const isWeekly = /(week|weekly|7d|7_day|7-day)/i.test(wText);
+            if (poolId) {
+              setPct(poolId, pctVal, isWeekly, isClaude ? 'AGY Claude' : 'AGY Google');
+              parsedStructuredJson = true;
+              const rst = parseResetVal(node.resetAt ?? node.reset_at ?? node.resetsAt ?? node.resets_at ?? node.resetTime ?? node.resetIn ?? node.resetsIn ?? node.resets_in);
+              if (rst) setResetEpoch(poolId, rst, isWeekly);
+            }
+          }
+
+          for (const [k, v] of Object.entries(node)) {
+            if (v && typeof v === 'object') {
+              walk(v, `${groupHint} ${k}`, k);
+            }
+          }
+        };
+
+        walk(doc, '', '');
+        if (parsedStructuredJson && count > 0) {
+          state.lastSyncedAt = now;
+          if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+          return {
+            count,
+            updates,
+            msg: `ซิงค์ข้อมูล JSON สดสำเร็จ ${count} รายการ (${updates.slice(0, 4).join(', ')})! 🌿`
+          };
+        }
+      } catch (_) {}
+    }
+
+    // 1. Real Google One AI Activity / Flow AI Credits patterns (skip store/marketing copy!)
+    const isMarketingLine = (str) => /(?:buy|purchase|get more|top up|per month|\/mo\b|subscribe|upgrade|ซื้อ|เติมเครดิต|ต่อเดือน)/i.test(str);
     const creditSlash = text.match(/([\d,]+)\s*(?:\/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i);
-    if (creditSlash) {
+    if (creditSlash && !isMarketingLine(text.slice(Math.max(0, (creditSlash.index || 0) - 30), (creditSlash.index || 0) + 60))) {
       const rem = parseFloat(creditSlash[1].replace(/,/g, ''));
       const cap = parseFloat(creditSlash[2].replace(/,/g, ''));
       if (!Number.isNaN(rem) && !Number.isNaN(cap) && cap >= 50) {
         setAbs(POOL_IDS.FLOW_CREDITS, rem, 'Flow Credits', cap);
       }
-    } else if (sourceUrl.includes('one.google.com') || sourceUrl.includes('labs.google') || /ai\s*credits?|เครดิต/i.test(text)) {
+    } else if (sourceUrl.includes('one.google.com/ai/activity') || sourceUrl.includes('flow.google.com') || sourceUrl.includes('labs.google') || /(?:remaining|available|left|balance|คงเหลือ|เหลือ)\D{0,20}(?:ai\s*)?(?:credits?|เครดิต)|(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|available|left|balance|คงเหลือ)/i.test(text)) {
       const creditSingle =
-        text.match(/(?:remaining|left|available|balance|เหลือ|คงเหลือ)\D{0,16}([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i) ||
-        text.match(/([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|left|available|คงเหลือ)?/i);
+        text.match(/(?:remaining|left|available|balance|เหลือ|คงเหลือ)\D{0,18}([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i) ||
+        text.match(/([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|left|available|คงเหลือ)/i);
       if (creditSingle && creditSingle[1]) {
-        const rem = parseFloat(creditSingle[1].replace(/,/g, ''));
-        if (!Number.isNaN(rem) && rem <= 100000) {
-          setAbs(POOL_IDS.FLOW_CREDITS, rem, 'Flow Credits');
+        const ctx = text.slice(Math.max(0, (creditSingle.index || 0) - 25), (creditSingle.index || 0) + 65);
+        if (!isMarketingLine(ctx)) {
+          const rem = parseFloat(creditSingle[1].replace(/,/g, ''));
+          if (!Number.isNaN(rem) && rem <= 100000) {
+            setAbs(POOL_IDS.FLOW_CREDITS, rem, 'Flow Credits');
+          }
         }
       }
     }

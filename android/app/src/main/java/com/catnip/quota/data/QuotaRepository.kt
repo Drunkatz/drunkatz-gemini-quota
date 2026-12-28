@@ -569,6 +569,10 @@ class QuotaRepository(private val appContext: Context) {
         if (text.isEmpty()) return "ไม่พบข้อมูลสำหรับนำเข้า"
 
         val urlLow = sourceUrl.lowercase()
+        if (Regex("""/ai/credits(?:/|\?|$)|/docs/|/about/|/terms""", RegexOption.IGNORE_CASE).containsMatchIn(urlLow)) {
+            return "หน้านี้เป็นหน้าซื้อเครดิต/เอกสาร — กรุณาใช้ one.google.com/ai/activity, flow.google.com หรือ antigravity.google ครับ"
+        }
+
         val now = System.currentTimeMillis()
         var updatedCount = 0
         val updatedSummary = mutableListOf<String>()
@@ -621,20 +625,27 @@ class QuotaRepository(private val appContext: Context) {
                 }
             }
 
-            // 1. Real Google One / Flow AI Credits patterns ("720 / 1,000 AI credits", "เหลือ 720 เครดิต")
+            // 1. Real Google One AI Activity / Flow AI Credits patterns (ignore store/marketing text!)
+            val marketingRegex = Regex("""buy|purchase|get more|top up|per month|/mo\b|subscribe|upgrade|ซื้อ|เติมเครดิต|ต่อเดือน""", RegexOption.IGNORE_CASE)
             val creditSlash = Regex("""([\d,]+)\s*(?:/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)""", RegexOption.IGNORE_CASE).find(text)
             if (creditSlash != null) {
-                val rem = creditSlash.groupValues[1].replace(",", "").toDoubleOrNull()
-                val cap = creditSlash.groupValues[2].replace(",", "").toDoubleOrNull()
-                if (rem != null && cap != null && cap >= 50.0) {
-                    setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, rem, "Flow Credits", cap)
+                val ctx = text.substring(maxOf(0, creditSlash.range.first - 30), minOf(text.length, creditSlash.range.last + 40))
+                if (!marketingRegex.containsMatchIn(ctx)) {
+                    val rem = creditSlash.groupValues[1].replace(",", "").toDoubleOrNull()
+                    val cap = creditSlash.groupValues[2].replace(",", "").toDoubleOrNull()
+                    if (rem != null && cap != null && cap >= 50.0) {
+                        setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, rem, "Flow Credits", cap)
+                    }
                 }
-            } else if (urlLow.contains("one.google.com") || urlLow.contains("labs.google") || Regex("""ai\s*credits?|เครดิต""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
-                val single = Regex("""(?:remaining|left|available|balance|เหลือ|คงเหลือ)\D{0,16}([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)""", RegexOption.IGNORE_CASE).find(text)
-                    ?: Regex("""([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|left|available|คงเหลือ)?""", RegexOption.IGNORE_CASE).find(text)
-                val rem = single?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-                if (rem != null && rem <= 100_000.0) {
-                    setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, rem, "Flow Credits")
+            } else if (urlLow.contains("one.google.com/ai/activity") || urlLow.contains("flow.google.com") || urlLow.contains("labs.google") || Regex("""(?:remaining|available|left|balance|คงเหลือ|เหลือ)\D{0,20}(?:ai\s*)?(?:credits?|เครดิต)|(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|available|left|balance|คงเหลือ)""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                val single = Regex("""(?:remaining|left|available|balance|เหลือ|คงเหลือ)\D{0,18}([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)""", RegexOption.IGNORE_CASE).find(text)
+                    ?: Regex("""([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)\s*(?:remaining|left|available|คงเหลือ)""", RegexOption.IGNORE_CASE).find(text)
+                if (single != null) {
+                    val ctx = text.substring(maxOf(0, single.range.first - 25), minOf(text.length, single.range.last + 40))
+                    val rem = single.groupValues.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
+                    if (!marketingRegex.containsMatchIn(ctx) && rem != null && rem <= 100_000.0) {
+                        setPoolAbs(PlanPresets.POOL_FLOW_CREDITS, rem, "Flow Credits")
+                    }
                 }
             }
 

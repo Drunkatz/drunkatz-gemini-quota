@@ -85,11 +85,11 @@ assert(resetAns.includes('2 รอบเวลาควบคู่'));
 const nbAns = engine.answerQuestion('NotebookLM เหลือกี่ตอน?', resetState);
 assert(nbAns.includes('NotebookLM'));
 
-// 11. Real-world Google One Credits & Flow DOM scraper parsing
+// 11. Real-world Google One AI Activity & Flow DOM scraper parsing
 const liveState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, true) };
 const rCredits = engine.importUsageText('Google AI Pro • 640 / 1,000 AI credits remaining', liveState, {
   now: t0,
-  sourceUrl: 'https://one.google.com/ai/credits',
+  sourceUrl: 'https://one.google.com/ai/activity',
   sourceLabel: '🟢 Google Live Sync'
 });
 assert(rCredits.count >= 1, 'Must parse real Google One credits slash format');
@@ -154,6 +154,46 @@ assert.strictEqual(ota.compareSemver('v2.0.0', '1.9.9'), 1);
 assert.strictEqual(ota.compareSemver('1.9.0', 'v1.9.0'), 0);
 assert.strictEqual(ota.compareSemver('1.8.3', '1.9.0'), -1);
 
-console.log('ALL DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-BLOCK & OTA TESTS PASSED! 🌿🐱');
+// 16. Official `agy usage --json` structured JSON parser + strict rejection of store/docs pages (one.google.com/ai/credits)
+const jsonState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, true) };
+const storeFalsePos = engine.importUsageText('Top up AI credits — Buy 1,000 AI credits for $9.99', jsonState, {
+  now: t0,
+  sourceUrl: 'https://one.google.com/ai/credits',
+  sourceLabel: '🟢 Chrome/Edge Live Sync'
+});
+assert.strictEqual(storeFalsePos.count, 0, 'Store top-up page one.google.com/ai/credits must NEVER produce false-positive sync');
+const docsFalsePos = engine.importUsageText('Google AI Pro gets 1,000 AI credits per month', jsonState, {
+  now: t0,
+  sourceUrl: 'https://antigravity.google/docs/plans',
+  sourceLabel: '🟢 Chrome/Edge Live Sync'
+});
+assert.strictEqual(docsFalsePos.count, 0, 'Static docs page /docs/plans must NEVER produce false-positive sync');
+const agyJsonPayload = JSON.stringify({
+  availableCredits: 420,
+  geminiModels: {
+    fiveHourLimit: { remainingPercent: 50, resetIn: '1h 52m' },
+    weeklyLimit: { remainingPercent: 20, resetIn: '9h 40m' }
+  },
+  claudeModels: {
+    fiveHourLimit: { remainingPercent: 75, resetIn: '3h 10m' },
+    weeklyLimit: { remainingPercent: 60, resetIn: '2d 4h' }
+  }
+});
+const rJson = engine.importUsageText(agyJsonPayload, jsonState, {
+  now: t0,
+  sourceUrl: 'cli://agy-usage-json',
+  sourceLabel: '🟢 LIVE • agy usage --json'
+});
+assert(rJson.count >= 4, 'Must parse Gemini 5h/weekly, Claude 5h/weekly, and AI credits from agy usage --json');
+const agyGJson = jsonState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+const agyCJson = jsonState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_CLAUDE);
+const flowJson = jsonState.pools.find((p) => p.poolId === engine.POOL_IDS.FLOW_CREDITS);
+assert.strictEqual(Math.round(engine.primaryRatio(agyGJson) * 100), 50);
+assert.strictEqual(Math.round(engine.secondaryRatio(agyGJson) * 100), 20);
+assert.strictEqual(Math.round(engine.primaryRatio(agyCJson) * 100), 75);
+assert.strictEqual(Math.round(engine.secondaryRatio(agyCJson) * 100), 60);
+assert.strictEqual(Math.round(engine.primaryRemaining(flowJson)), 420);
+
+console.log('ALL 16 DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-JSON, STORE-GUARD & OTA TESTS PASSED! 🌿🐱');
 
 

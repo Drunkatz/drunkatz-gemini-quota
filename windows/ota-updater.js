@@ -80,7 +80,7 @@ async function fetchJson(urlStr, timeoutMs = 10000) {
 }
 
 async function checkForUpdate(currentVersion) {
-  const cur = String(currentVersion || '1.9.0').replace(/^v/i, '');
+  const cur = String(currentVersion || '1.9.1').replace(/^v/i, '');
   const base = {
     ok: true,
     currentVersion: cur,

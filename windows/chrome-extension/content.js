@@ -9,8 +9,11 @@
     return String(h);
   }
 
+  const IGNORED_URL_RE = /\/ai\/credits(?:\?|$|\/)|\/docs\/|\/about\/|\/terms/i;
+
   function scrapeAndSend(force = false) {
     try {
+      if (IGNORED_URL_RE.test(location.href)) return;
       if (!force && document.visibilityState === 'hidden') return;
       const text = (document.body && document.body.innerText ? document.body.innerText : '').trim().slice(0, 16000);
       if (text.length < 20) return;

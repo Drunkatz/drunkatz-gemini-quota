@@ -16,8 +16,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 data class OtaUpdateState(
-    val currentVersion: String = "1.9.0",
-    val currentVersionCode: Long = 15L,
+    val currentVersion: String = "1.9.1",
+    val currentVersionCode: Long = 16L,
     val checking: Boolean = false,
     val downloading: Boolean = false,
     val downloadProgress: Float = 0f,
@@ -44,7 +44,7 @@ object GitHubOtaUpdater {
     fun getInstalledVersion(context: Context): Pair<String, Long> {
         return try {
             val pi = context.packageManager.getPackageInfo(context.packageName, 0)
-            val name = pi.versionName ?: "1.9.0"
+            val name = pi.versionName ?: "1.9.1"
             val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 pi.longVersionCode
             } else {
@@ -53,7 +53,7 @@ object GitHubOtaUpdater {
             }
             name to code
         } catch (_: Exception) {
-            "1.9.0" to 15L
+            "1.9.1" to 16L
         }
     }
 

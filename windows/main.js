@@ -294,7 +294,7 @@ function rebuildTrayMenu() {
     {
       label: '🌐 ซิงค์จาก Chrome / Edge จริง (ไม่ติดบล็อก Google!)',
       click: () => {
-        openRealBrowserSync('https://one.google.com/ai/credits');
+        openRealBrowserSync('https://one.google.com/ai/activity');
       }
     },
     {
@@ -751,7 +751,7 @@ function armClipboardSync(durationMs = 300000) {
             sendLiveSyncPayload({
               source: 'clipboard_browser',
               sourceLabel: '🟢 Real Browser Clipboard Sync',
-              url: 'https://one.google.com/ai/credits',
+              url: 'https://one.google.com/ai/activity',
               text: txt.slice(0, 18000),
               timestamp: Date.now()
             });
@@ -807,7 +807,7 @@ function startBrowserSyncBridge() {
           try {
             const parsed = JSON.parse(body || '{}');
             const text = String(parsed.text || '').trim().slice(0, 18000);
-            const url = String(parsed.url || 'https://one.google.com/ai/credits').slice(0, 500);
+            const url = String(parsed.url || 'https://one.google.com/ai/activity').slice(0, 500);
             const sourceLabel = String(parsed.sourceLabel || '🟢 Chrome/Edge Live Extension').slice(0, 80);
             if (text.length >= 10) {
               lastExtensionSyncAt = Date.now();
@@ -849,7 +849,7 @@ function openRealBrowserSync(startUrl) {
   const targetUrl =
     typeof startUrl === 'string' && startUrl.startsWith('https://')
       ? startUrl
-      : 'https://one.google.com/ai/credits';
+      : 'https://one.google.com/ai/activity';
   armClipboardSync(300000);
   try {
     shell.openExternal(targetUrl);
@@ -1068,6 +1068,70 @@ ipcMain.handle('catnip:google-session-status', async () => {
   return { signedIn: st.extensionConnected, ...st };
 });
 
+function findAgyBinary() {
+  const candidates = [];
+  if (process.platform === 'win32') {
+    const localApp = process.env.LOCALAPPDATA || '';
+    const userProf = process.env.USERPROFILE || os.homedir();
+    if (localApp) {
+      candidates.push(
+        path.join(localApp, 'Programs', 'antigravity', 'agy.exe'),
+        path.join(localApp, 'Antigravity', 'agy.exe'),
+        path.join(localApp, 'Google', 'Antigravity', 'agy.exe')
+      );
+    }
+    if (userProf) {
+      candidates.push(
+        path.join(userProf, '.local', 'bin', 'agy.exe'),
+        path.join(userProf, '.antigravity', 'bin', 'agy.exe'),
+        path.join(userProf, '.gemini', 'bin', 'agy.exe')
+      );
+    }
+  }
+  for (const p of candidates) {
+    try {
+      if (p && fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+    } catch (_) {}
+  }
+  return 'agy';
+}
+
+function runAgyUsageLive() {
+  const bin = findAgyBinary();
+  const runCmd = (args) =>
+    new Promise((resolve) => {
+      execFile(
+        bin,
+        args,
+        { timeout: 15000, windowsHide: true, encoding: 'utf8', maxBuffer: 512 * 1024 },
+        (err, stdout, stderr) => {
+          const out = String(stdout || '').trim();
+          const errOut = String(stderr || '').trim();
+          resolve({ ok: !err && out.length > 0, stdout: out, stderr: errOut });
+        }
+      );
+    });
+
+  return (async () => {
+    // Official Antigravity CLI command: `agy usage --json` (emits 5h + weekly Gemini & Claude/GPT quotas + reset timers!)
+    const rJson = await runCmd(['usage', '--json']);
+    if (rJson.ok && rJson.stdout.length > 5) {
+      return { ok: true, format: 'json', text: rJson.stdout };
+    }
+    // Fallback to human-readable table `agy usage`
+    const rText = await runCmd(['usage']);
+    if (rText.ok && rText.stdout.length > 5) {
+      return { ok: true, format: 'text', text: rText.stdout };
+    }
+    // Fallback to `agy -p "/usage" --output-format json`
+    const rPrint = await runCmd(['-p', '/usage', '--output-format', 'json']);
+    if (rPrint.ok && rPrint.stdout.length > 5) {
+      return { ok: true, format: 'json', text: rPrint.stdout };
+    }
+    return { ok: false, format: 'none', text: '' };
+  })();
+}
+
 ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
   const apiKey = String(opts?.apiKey || '').trim();
   const local = scanLocalTelemetry();
@@ -1085,21 +1149,18 @@ ipcMain.handle('catnip:sync-live-now', async (_event, opts) => {
     sources.push(apiProbe.ok ? `Gemini API (${apiProbe.latencyMs}ms)` : `Gemini API (HTTP ${apiProbe.status || 'ERR'})`);
   }
 
-  // Also try local `agy` CLI usage output non-blockingly if installed
-  const cliOut = await new Promise((resolve) => {
-    exec('agy status 2>&1 || agy --version 2>&1', { timeout: 2500 }, (_err, stdout) => {
-      resolve(String(stdout || '').trim());
-    });
-  });
-  if (cliOut && /%|credits?|quota/i.test(cliOut)) {
-    rawTexts.push({ url: 'https://antigravity.google/cli', text: cliOut });
-    sources.push('agy CLI');
+  // Official Antigravity CLI live quota sync (`agy usage --json`)!
+  const agyLive = await runAgyUsageLive();
+  if (agyLive.ok && agyLive.text) {
+    rawTexts.push({ url: 'https://antigravity.google/cli-usage', text: agyLive.text });
+    sources.push('agy usage (Live CLI)');
   }
 
   return {
     ok: true,
     syncedAt: Date.now(),
-    signedIn: bridgeSt.extensionConnected,
+    signedIn: bridgeSt.extensionConnected || agyLive.ok,
+    agyCliSynced: agyLive.ok,
     bridgeStatus: bridgeSt,
     sources,
     rawTexts,

@@ -75,11 +75,11 @@ fun AccountSyncScreen(
     )
 
     val officialDashboards = listOf(
-        "Google One AI Credits & แพ็กเกจ (Live Sync)" to "https://one.google.com/ai/credits",
-        "Antigravity Usage & Models (Live Sync)" to "https://antigravity.google/docs/plans",
-        "Google Flow Veo Credits (Live Sync)" to "https://labs.google/fx/tools/flow",
+        "Google One AI Credits & Activity จริง (Live Sync)" to "https://one.google.com/ai/activity",
+        "Antigravity Usage & Models (Settings > Usage)" to "https://antigravity.google/",
+        "Google Flow Veo Credits (Live Sync)" to "https://flow.google.com/",
         "NotebookLM Gemini Notebook (Live Sync)" to "https://notebooklm.google.com",
-        "Google AI Studio API Rate Limits (Live Sync)" to "https://aistudio.google.com",
+        "Google AI Studio API Rate Limits (Live Sync)" to "https://aistudio.google.com/rate-limit",
         "Android Studio Gemini API & Quotas" to "https://developer.android.com/studio/preview/gemini"
     )
 
@@ -184,7 +184,7 @@ fun AccountSyncScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { onOpenLiveGoogleSync("https://one.google.com/ai/credits") },
+                        onClick = { onOpenLiveGoogleSync("https://one.google.com/ai/activity") },
                         modifier = Modifier.weight(1.3f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(

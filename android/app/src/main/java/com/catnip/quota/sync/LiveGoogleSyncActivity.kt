@@ -63,7 +63,7 @@ class LiveGoogleSyncActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_URL = "extra_start_url"
 
-        fun createIntent(context: Context, startUrl: String = "https://one.google.com/ai/credits"): Intent {
+        fun createIntent(context: Context, startUrl: String = "https://one.google.com/ai/activity"): Intent {
             return Intent(context, LiveGoogleSyncActivity::class.java).apply {
                 putExtra(EXTRA_URL, startUrl)
             }
@@ -78,15 +78,15 @@ class LiveGoogleSyncActivity : ComponentActivity() {
         val repository = (application as CatnipQuotaApp).repository
         val initialUrl = intent.getStringExtra(EXTRA_URL)
             ?.takeIf { it.startsWith("https://") }
-            ?: "https://one.google.com/ai/credits"
+            ?: "https://one.google.com/ai/activity"
 
         val quickTabs = listOf(
-            "💎 Credits" to "https://one.google.com/ai/credits",
-            "🎬 Flow" to "https://labs.google/fx/tools/flow",
-            "🚀 AGY" to "https://antigravity.google/docs/plans",
+            "💎 AI Activity" to "https://one.google.com/ai/activity",
+            "🎬 Flow" to "https://flow.google.com/",
+            "🚀 AGY" to "https://antigravity.google/",
             "✨ Gemini" to "https://gemini.google.com",
             "📓 NB-LM" to "https://notebooklm.google.com",
-            "🔑 AI Studio" to "https://aistudio.google.com"
+            "🔑 AI Studio" to "https://aistudio.google.com/rate-limit"
         )
 
         setContent {

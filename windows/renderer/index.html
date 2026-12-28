@@ -392,8 +392,8 @@
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
     let otaStatus = {
-      currentVersion: '1.9.0',
-      latestVersion: '1.9.0',
+      currentVersion: '1.9.1',
+      latestVersion: '1.9.1',
       hasUpdate: false,
       checking: false,
       downloading: false,
@@ -448,11 +448,11 @@
       } catch (_) {}
     }
 
-    async function triggerRealBrowserSync(url = 'https://one.google.com/ai/credits') {
+    async function triggerRealBrowserSync(url = 'https://one.google.com/ai/activity') {
       if (isElectron && window.catnipDesktop.openGoogleSyncWindow) {
         await window.catnipDesktop.openGoogleSyncWindow(url);
         browserSyncStatus.clipboardWatchActive = true;
-        lastSyncSummary = '🌐 เปิดหน้า Google ใน Chrome/Edge จริงแล้ว (ไม่ติดบล็อก Google!) — กด Ctrl+A แล้ว Ctrl+C บนหน้าเว็บ แอปจะดึงโควต้าอัตโนมัติ หรือใช้ Chrome Extension ได้เลย!';
+        lastSyncSummary = '🌐 เปิดหน้าโควต้าจริงใน Chrome/Edge แล้ว — กด Ctrl+A แล้ว Ctrl+C (หรือใช้ Chrome Extension) แอปจะดูดโควต้าจริงเข้าโถทันที!';
         render();
       } else {
         window.open(url, '_blank');
@@ -463,14 +463,14 @@
       if (!isElectron || !window.catnipDesktop.syncClipboardNow) return;
       const res = await window.catnipDesktop.syncClipboardNow();
       if (!res || !res.ok || !res.text) {
-        lastSyncSummary = '📋 Clipboard ยังว่างอยู่ — เปิดหน้า Google AI Credits / Flow ใน Chrome แล้วกด Ctrl+A, Ctrl+C ก่อนครับ';
+        lastSyncSummary = '📋 Clipboard ยังว่างอยู่ — เปิดหน้า Antigravity (Settings > Usage) หรือ Google One AI Activity แล้วกด Ctrl+A, Ctrl+C ก่อนครับ';
         render();
         return;
       }
       const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
       const parsed = CatnipEngine.importUsageText(res.text, targetState, {
         now: Date.now(),
-        sourceUrl: 'https://one.google.com/ai/credits',
+        sourceUrl: '',
         sourceLabel: '🟢 Chrome/Edge Clipboard Sync'
       });
       if (parsed.count > 0) {
@@ -481,7 +481,7 @@
         lastSyncSummary = `✅ ดึงโควต้าจริงจาก Chrome/Edge สำเร็จ ${parsed.count} จุด (${parsed.updates.slice(0, 3).join(', ')})`;
         saveState();
       } else {
-        lastSyncSummary = '⚠️ ยังไม่พบตัวเลขโควต้าใน Clipboard — ลองเปิดหน้า Google One AI Credits / Flow แล้วกด Ctrl+A, Ctrl+C ใหม่ครับ';
+        lastSyncSummary = '⚠️ ยังไม่พบตัวเลขโควต้าจริงใน Clipboard — อย่าก๊อปจากหน้าซื้อเครดิต (one.google.com/ai/credits) ให้ก๊อปจากหน้า Antigravity Usage / AI Activity / Flow แทนครับ';
       }
       render();
     }
@@ -650,16 +650,16 @@
 
         if (totalApplied > 0) {
           if (state.realPoolsBackup) {
-            // Keep simulation preview intact only if user didn't click manual Sync; manual sync restores live view
             if (showBanner) ensureRealPoolsForEdit();
           }
-          lastSyncSummary = `✅ อัปเดตโควต้าจริงแล้ว ${totalApplied} จุด (${appliedLabels.slice(0, 3).join(', ')})`;
+          const srcHint = (res?.sources && res.sources.length) ? ` [${res.sources.slice(0, 2).join(' + ')}]` : '';
+          lastSyncSummary = `✅ ซิงค์โควต้าจริงแล้ว ${totalApplied} จุด${srcHint}: ${appliedLabels.slice(0, 4).join(', ')}`;
         } else if (res?.apiProbe?.ok) {
-          lastSyncSummary = `🟢 เช็ก Gemini API สดแล้ว OK (${res.apiProbe.latencyMs}ms)${googleSessionSignedIn ? ' + Chrome/Edge Extension พร้อม' : ' • กด "🌐 ซิงค์จาก Chrome/Edge จริง" เพื่อดึงเครดิตเพิ่ม'}`;
+          lastSyncSummary = `🟢 เช็ก Gemini API สดแล้ว OK (${res.apiProbe.latencyMs}ms)${googleSessionSignedIn ? ' + Chrome/Edge Extension พร้อม' : ' • เปิด Antigravity (Settings > Usage) หรือ AI Activity แล้วกด Ctrl+A, Ctrl+C เพื่อดึงตัวเลขจริง'}`;
         } else if (googleSessionSignedIn) {
-          lastSyncSummary = '🟢 เชื่อมต่อ Chrome/Edge Extension แล้ว (ซิงค์อัตโนมัติทุกครั้งที่เปิดหน้า Google AI!)';
+          lastSyncSummary = '🟢 เชื่อม Chrome/Edge Extension แล้ว — เปิดหน้า AI Activity / Antigravity Usage / Flow เพื่ออัปเดตตัวเลขจริงอัตโนมัติ (ไม่นับหน้าซื้อเครดิต)';
         } else {
-          lastSyncSummary = '🟡 กด "🌐 ซิงค์จาก Chrome/Edge จริง" แล้วกด Ctrl+A, Ctrl+C หรือติดตั้ง Chrome/Edge Extension (ไม่ต้องล็อกอินในแอป ไม่ติดบล็อก Google!)';
+          lastSyncSummary = '🟡 ยังไม่พบข้อมูลจาก agy CLI — กดปุ่ม "💎 AI Activity" หรือ "🚀 Antigravity" ด้านล่าง แล้วกด Ctrl+A, Ctrl+C (หรือใช้ Chrome Extension)';
         }
         saveState();
       } catch (e) {
@@ -1348,14 +1348,16 @@
                   อัปเดตล่าสุด: <b style="color:#e2e8f0">${syncElapsed}</b> • กำลังติดตาม <b style="color:var(--mint)">${r.activePools.length}/${r.allPools.length} Pool</b>
                 </div>
               </div>
-              <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด'}</button>
+              <button class="step-btn" id="btn-live-sync-now" style="border-color:var(--mint);color:var(--mint);padding:5px 9px;" ${isSyncing ? 'disabled' : ''}>${isSyncing ? '⏳' : '🔄 ซิงค์สด (agy CLI)'}</button>
             </div>
             ${lastSyncSummary ? `<div style="font-size:10px;color:#cbd5e1;margin-top:5px;line-height:1.35">${lastSyncSummary}</div>` : ''}
             <div class="btn-row" style="margin-top:7px;">
-              <button class="btn-sm mint" id="btn-connect-google">${googleSessionSignedIn ? '🌐 Chrome/Edge Live (เชื่อมแล้ว)' : '🌐 ซิงค์จาก Chrome/Edge จริง'}</button>
-              <button class="btn-sm" id="btn-home-clip-sync" style="border-color:var(--amber);color:var(--amber)">📋 ซิงค์ Clipboard</button>
-              <button class="btn-sm" id="btn-home-screensaver" style="border-color:var(--cyan);color:var(--cyan)">🖥️ พักหน้าจอนับถอยหลัง</button>
-              <button class="btn-sm" id="btn-home-pick-pools" style="border-color:var(--violet);color:#c4b5fd">✅ เลือก Pool (${r.activePools.length})</button>
+              <button class="btn-sm mint" id="btn-connect-google">💎 AI Activity</button>
+              <button class="btn-sm" id="btn-home-open-agy" style="border-color:var(--mint);color:var(--mint)">🚀 Antigravity</button>
+              <button class="btn-sm" id="btn-home-open-flow" style="border-color:var(--cyan);color:var(--cyan)">🎬 Flow</button>
+              <button class="btn-sm" id="btn-home-clip-sync" style="border-color:var(--amber);color:var(--amber)">📋 Clipboard</button>
+              <button class="btn-sm" id="btn-home-screensaver" style="border-color:var(--cyan);color:var(--cyan)">🖥️ พักหน้าจอ</button>
+              <button class="btn-sm" id="btn-home-pick-pools" style="border-color:var(--violet);color:#c4b5fd">✅ Pool (${r.activePools.length})</button>
             </div>
           </div>
 
@@ -1437,7 +1439,9 @@
           else window.open(u, '_blank');
         };
         document.getElementById('btn-live-sync-now').onclick = () => runLiveSync(true, true);
-        document.getElementById('btn-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/credits');
+        document.getElementById('btn-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/activity');
+        document.getElementById('btn-home-open-agy').onclick = () => triggerRealBrowserSync('https://antigravity.google/');
+        document.getElementById('btn-home-open-flow').onclick = () => triggerRealBrowserSync('https://flow.google.com/');
         document.getElementById('btn-home-clip-sync').onclick = () => syncFromClipboardNow();
         document.getElementById('btn-home-screensaver').onclick = () => {
           if (isElectron && window.catnipDesktop.launchScreensaver) {
@@ -1549,21 +1553,23 @@
             </div>
           </div>
           <div class="card" style="border-color:rgba(52,245,181,0.55)">
-            <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:4px">⚡ ซิงค์โควต้าจริงจาก Chrome / Edge จริง (ไม่ติดบล็อก Google!)</div>
+            <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:4px">⚡ ซิงค์โควต้าจริง (agy CLI + Chrome/Edge จริง)</div>
             <div style="font-size:10.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
               สถานะ: <b style="color:#e2e8f0">${state.syncSource}</b> • อัปเดต: <b style="color:var(--cyan)">${syncElapsed}</b><br/>
               Local Bridge: <b style="color:${browserSyncStatus.bridgeRunning ? 'var(--mint)' : 'var(--amber)'}">${browserSyncStatus.bridgeRunning ? '🟢 เปิดรับข้อมูลแล้ว (127.0.0.1:47821)' : '🟡 กำลังเตรียม Bridge'}</b>
               ${browserSyncStatus.extensionConnected ? ' • <b style="color:var(--mint)">🧩 Extension เชื่อมต่ออยู่!</b>' : ''}
             </div>
             <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elev);border:1px solid rgba(34,211,238,0.28);margin-bottom:8px;">
-              <div style="font-size:11px;font-weight:800;color:var(--cyan)">วิธีที่ 1 (เร็วสุด 5 วิ • ใช้ Chrome/Edge ที่ล็อกอินอยู่แล้ว)</div>
+              <div style="font-size:11px;font-weight:800;color:var(--cyan)">วิธีที่ 1 (เร็วสุด • ดึงตรงจาก agy CLI หรือหน้าโควต้าจริง)</div>
               <div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.4">
-                1) กดปุ่มเปิดหน้า Google ด้านล่างในเบราว์เซอร์จริง → 2) กด <b>Ctrl+A</b> แล้ว <b>Ctrl+C</b> แอปจะดูดโควต้าจริงเข้าโถให้อัตโนมัติทันที!
+                1) กด <b>🔄 ซิงค์ agy CLI + Log</b> เพื่อดึงโควต้า 5h + Weekly จาก <code>agy usage --json</code> อัตโนมัติ<br/>
+                2) หรือเปิดหน้า <b>AI Activity / Antigravity (Settings &gt; Usage) / Flow</b> ด้านล่างแล้วกด <b>Ctrl+A, Ctrl+C</b>
               </div>
               <div class="btn-row" style="margin-top:6px">
-                <button class="btn-sm mint" id="btn-sync-connect-google">🌐 เปิด Google Credits ใน Chrome/Edge</button>
+                <button class="btn-sm mint" id="btn-sync-connect-google">💎 เปิด AI Activity</button>
+                <button class="btn-sm" id="btn-sync-agy-browser" style="border-color:var(--mint);color:var(--mint)">🚀 เปิด Antigravity</button>
                 <button class="btn-sm" id="btn-sync-flow-browser" style="border-color:var(--cyan);color:var(--cyan)">🎬 เปิด Flow</button>
-                <button class="btn-sm" id="btn-sync-clipboard-now" style="border-color:var(--amber);color:var(--amber)">📋 ซิงค์จาก Clipboard ทันที</button>
+                <button class="btn-sm" id="btn-sync-clipboard-now" style="border-color:var(--amber);color:var(--amber)">📋 ซิงค์ Clipboard</button>
               </div>
             </div>
             <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elev);border:1px solid rgba(167,139,250,0.32);margin-bottom:8px;">
@@ -1573,13 +1579,13 @@
               </div>
               <div class="btn-row" style="margin-top:6px">
                 <button class="btn-sm" id="btn-open-ext-folder" style="border-color:var(--violet);color:#c4b5fd">🧩 เปิดโฟลเดอร์ Chrome/Edge Extension</button>
-                <button class="btn-sm" id="btn-sync-live-now" style="border-color:var(--cyan);color:var(--cyan)">🔄 ซิงค์ Local Log & API</button>
+                <button class="btn-sm" id="btn-sync-live-now" style="border-color:var(--cyan);color:var(--cyan)">🔄 ซิงค์ agy CLI + Log</button>
               </div>
             </div>
             <label class="toggle-row" style="margin-top:0">
               <div>
-                <div style="font-size:12px;font-weight:700">ซิงค์ Local Log & API อัตโนมัติทุก ~90 วินาที</div>
-                <div style="font-size:10px;color:var(--muted)">สแกน Android Studio log, agy CLI, ~/.gemini และ Gemini API อัตโนมัติ</div>
+                <div style="font-size:12px;font-weight:700">ซิงค์ agy CLI, Local Log & API อัตโนมัติทุก ~90 วินาที</div>
+                <div style="font-size:10px;color:var(--muted)">สแกน <code>agy usage --json</code>, Android Studio log, ~/.gemini และ Gemini API อัตโนมัติ</div>
               </div>
               <input type="checkbox" id="chk-autosync-sync" ${state.autoSyncEnabled ? 'checked' : ''} />
             </label>
@@ -1632,11 +1638,11 @@
           <div class="card">
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">🌐 เปิดหน้าเช็กโควต้าจริงของ Google</div>
             <div class="btn-row">
-              <button class="btn-sm" data-url="https://one.google.com/ai/credits">Google One Credits ↗</button>
-              <button class="btn-sm" data-url="https://antigravity.google/docs/plans">Antigravity ↗</button>
-              <button class="btn-sm" data-url="https://labs.google/fx/tools/flow">Google Flow ↗</button>
+              <button class="btn-sm" data-url="https://one.google.com/ai/activity">Google One AI Activity ↗</button>
+              <button class="btn-sm" data-url="https://antigravity.google/">Antigravity (Usage) ↗</button>
+              <button class="btn-sm" data-url="https://flow.google.com/">Google Flow ↗</button>
               <button class="btn-sm" data-url="https://notebooklm.google.com">NotebookLM ↗</button>
-              <button class="btn-sm" data-url="https://aistudio.google.com">AI Studio API ↗</button>
+              <button class="btn-sm" data-url="https://aistudio.google.com/rate-limit">AI Studio Rate Limits ↗</button>
               <button class="btn-sm" data-url="https://developer.android.com/studio/preview/gemini">Android Studio API ↗</button>
             </div>
           </div>
@@ -1654,8 +1660,9 @@
           saveState();
           render();
         };
-        document.getElementById('btn-sync-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/credits');
-        document.getElementById('btn-sync-flow-browser').onclick = () => triggerRealBrowserSync('https://labs.google/fx/tools/flow');
+        document.getElementById('btn-sync-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/activity');
+        document.getElementById('btn-sync-agy-browser').onclick = () => triggerRealBrowserSync('https://antigravity.google/');
+        document.getElementById('btn-sync-flow-browser').onclick = () => triggerRealBrowserSync('https://flow.google.com/');
         document.getElementById('btn-sync-clipboard-now').onclick = () => syncFromClipboardNow();
         document.getElementById('btn-open-ext-folder').onclick = async () => {
           if (!isElectron || !window.catnipDesktop.openExtensionFolder) return;
