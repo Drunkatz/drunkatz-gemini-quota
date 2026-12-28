@@ -5,9 +5,19 @@ const os = require('os');
 const https = require('https');
 const { exec, execFile } = require('child_process');
 
+const IS_NATIVE_SCR_MODE = process.argv.includes('--native-screensaver');
+const OPEN_SS_SETTINGS_ON_START = process.argv.includes('--open-screensaver-settings');
+const REAL_USER_DATA_DIR = app.getPath('userData');
+if (IS_NATIVE_SCR_MODE) {
+  try {
+    app.setPath('userData', path.join(os.tmpdir(), 'catnip-quota-scr-runtime'));
+  } catch (_) {}
+}
+
 let mainWindow = null;
 let googleSyncWindow = null;
 let screensaverWindow = null;
+let blackoutWindows = [];
 let telemetryWatcher = null;
 let idleMonitorTimer = null;
 let isSystemLocked = false;
@@ -25,11 +35,11 @@ const BUBBLE_SIZE = { width: 224, height: 266 };
 const PANEL_SIZE = { width: 472, height: 760 };
 
 function getStorePath() {
-  return path.join(app.getPath('userData'), 'catnip-quota-state.json');
+  return path.join(REAL_USER_DATA_DIR, 'catnip-quota-state.json');
 }
 
 function getPrefsPath() {
-  return path.join(app.getPath('userData'), 'catnip-window-prefs.json');
+  return path.join(REAL_USER_DATA_DIR, 'catnip-window-prefs.json');
 }
 
 function readWindowPrefs() {
@@ -247,6 +257,24 @@ function rebuildTrayMenu() {
     {
       label: '🖥️ เปิดโหมดพักหน้าจอแมวเมาเดี๋ยวนี้ (Screen Saver)',
       click: () => openScreensaver(lastLiveSnapshot)
+    },
+    {
+      label: '🪟 ตั้งเป็น Windows Screen Saver จริง (.scr)',
+      click: async () => {
+        const prefsNow = readWindowPrefs();
+        const res = await registerNativeWindowsScr(prefsNow.screensaverIdleMinutes || 3);
+        if (res.ok) {
+          sendLockScreenAlert({
+            title: '🪟 ติดตั้ง Windows Screen Saver สำเร็จ!',
+            body: `ตั้ง CatnipQuota.scr เป็น Screen Saver ของ Windows แล้ว (พักจอเมื่อว่าง ${prefsNow.screensaverIdleMinutes || 3} นาที)`
+          });
+        }
+        mainWindow?.webContents.send('catnip:command', 'refresh_scr_status');
+      }
+    },
+    {
+      label: '⚙️ เปิดหน้าตั้งค่า Screen Saver ของ Windows',
+      click: () => openWindowsScreenSaverSettings()
     },
     {
       label: `🖥️ พักหน้าจอแมวเมาอัตโนมัติ (ว่าง ${prefs.screensaverIdleMinutes} นาที)`,
@@ -991,11 +1019,91 @@ function sendLockScreenAlert(payload) {
   }
 }
 
+function findBundledScrPath() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'CatnipQuota.scr'),
+    path.join(process.resourcesPath || '', 'CatnipQuota.scr'),
+    path.join(__dirname, 'dist', 'CatnipQuota.scr'),
+    path.join(__dirname, 'CatnipQuota.scr'),
+    path.join(process.env.LOCALAPPDATA || '', 'CatnipQuota', 'CatnipQuota.scr')
+  ];
+  for (const p of candidates) {
+    try {
+      if (p && fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+    } catch (_) {}
+  }
+  return null;
+}
+
+function getWindowsScrStatus() {
+  if (process.platform !== 'win32') {
+    return Promise.resolve({ supported: false, registered: false, activePath: '', bundledPath: findBundledScrPath() });
+  }
+  return new Promise((resolve) => {
+    exec('reg query "HKCU\\Control Panel\\Desktop" /v SCRNSAVE.EXE', { timeout: 3000, windowsHide: true }, (_err, stdout) => {
+      const out = String(stdout || '');
+      const m = out.match(/SCRNSAVE\.EXE\s+REG_SZ\s+(.+)/i);
+      const activePath = m ? m[1].trim() : '';
+      const registered = /CatnipQuota\.scr$/i.test(activePath) && (!activePath || fs.existsSync(activePath));
+      resolve({
+        supported: true,
+        registered,
+        activePath,
+        bundledPath: findBundledScrPath()
+      });
+    });
+  });
+}
+
+function registerNativeWindowsScr(timeoutMinutes = 3) {
+  const scrPath = findBundledScrPath();
+  if (!scrPath) {
+    return Promise.resolve({ ok: false, error: 'ไม่พบไฟล์ CatnipQuota.scr ในโฟลเดอร์ติดตั้ง' });
+  }
+  const timeoutSec = Math.max(60, Math.round((Number(timeoutMinutes) || 3) * 60));
+  if (process.platform !== 'win32') {
+    return Promise.resolve({ ok: false, error: 'ฟีเจอร์ลงทะเบียน .scr รองรับเฉพาะ Windows' });
+  }
+  return new Promise((resolve) => {
+    execFile(scrPath, ['/install', `/timeout:${timeoutSec}`], { timeout: 8000, windowsHide: true }, (err) => {
+      if (err) {
+        resolve({ ok: false, error: err.message || 'install_failed', scrPath });
+      } else {
+        resolve({
+          ok: true,
+          scrPath,
+          installedPath: path.join(process.env.LOCALAPPDATA || '', 'CatnipQuota', 'CatnipQuota.scr'),
+          timeoutSec
+        });
+      }
+    });
+  });
+}
+
+function openWindowsScreenSaverSettings() {
+  if (process.platform !== 'win32') return false;
+  try {
+    exec('control.exe desk.cpl,,@screensaver', { windowsHide: true });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function closeScreensaver() {
   if (screensaverWindow && !screensaverWindow.isDestroyed()) {
     try { screensaverWindow.destroy(); } catch (_) {}
   }
   screensaverWindow = null;
+  for (const bw of blackoutWindows) {
+    if (bw && !bw.isDestroyed()) {
+      try { bw.destroy(); } catch (_) {}
+    }
+  }
+  blackoutWindows = [];
+  if (IS_NATIVE_SCR_MODE) {
+    app.exit(0);
+  }
   return true;
 }
 
@@ -1010,8 +1118,42 @@ function openScreensaver(snapshot) {
     return true;
   }
 
-  const display = screen.getPrimaryDisplay();
-  const bounds = display.bounds;
+  const primary = screen.getPrimaryDisplay();
+  const bounds = primary.bounds;
+
+  // Cover secondary displays with clean dark blackout windows that also dismiss on input
+  try {
+    const allDisplays = screen.getAllDisplays();
+    for (const disp of allDisplays) {
+      if (disp.id === primary.id) continue;
+      const bw = new BrowserWindow({
+        x: disp.bounds.x,
+        y: disp.bounds.y,
+        width: disp.bounds.width,
+        height: disp.bounds.height,
+        fullscreen: true,
+        frame: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        resizable: false,
+        movable: false,
+        backgroundColor: '#03050b',
+        webPreferences: {
+          preload: path.join(__dirname, 'preload.js'),
+          contextIsolation: true,
+          nodeIntegration: false
+        }
+      });
+      bw.setAlwaysOnTop(true, 'screen-saver');
+      bw.loadURL(
+        'data:text/html;charset=utf-8,' +
+          encodeURIComponent(
+            '<!doctype html><html><body style="margin:0;width:100vw;height:100vh;background:#03050b;cursor:none"></body><script>const t=Date.now();const d=()=>{if(Date.now()-t>700&&window.catnipDesktop)window.catnipDesktop.dismissScreensaver()};addEventListener("keydown",d);addEventListener("mousedown",d);addEventListener("mousemove",d);</script></html>'
+          )
+      );
+      blackoutWindows.push(bw);
+    }
+  } catch (_) {}
 
   screensaverWindow = new BrowserWindow({
     x: bounds.x,
@@ -1040,6 +1182,15 @@ function openScreensaver(snapshot) {
   });
   screensaverWindow.on('closed', () => {
     screensaverWindow = null;
+    for (const bw of blackoutWindows) {
+      if (bw && !bw.isDestroyed()) {
+        try { bw.destroy(); } catch (_) {}
+      }
+    }
+    blackoutWindows = [];
+    if (IS_NATIVE_SCR_MODE) {
+      app.exit(0);
+    }
   });
   screensaverWindow.loadFile(path.join(__dirname, 'renderer', 'screensaver.html')).catch(() => {});
   return true;
@@ -1109,6 +1260,25 @@ ipcMain.handle('catnip:push-screensaver-snapshot', (_event, snapshot) => {
   }
   return true;
 });
+ipcMain.handle('catnip:get-windows-scr-status', () => getWindowsScrStatus());
+ipcMain.handle('catnip:register-windows-scr', (_event, timeoutMinutes) => registerNativeWindowsScr(timeoutMinutes));
+ipcMain.handle('catnip:open-windows-scr-settings', () => openWindowsScreenSaverSettings());
+
+if (!IS_NATIVE_SCR_MODE) {
+  const gotLock = app.requestSingleInstanceLock();
+  if (!gotLock) {
+    app.quit();
+  } else {
+    app.on('second-instance', (_event, argv) => {
+      showWindowClean();
+      if (Array.isArray(argv) && argv.includes('--open-screensaver-settings')) {
+        mainWindow?.webContents.send('catnip:command', 'open_screensaver_settings');
+      } else {
+        mainWindow?.webContents.send('catnip:command', 'expand_home');
+      }
+    });
+  }
+}
 
 app.on('before-quit', () => {
   isQuitting = true;
@@ -1123,6 +1293,13 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.catnip.quota.windows');
   }
+
+  // Launched directly by Windows CatnipQuota.scr (/s): pure multi-monitor fullscreen Screen Saver mode!
+  if (IS_NATIVE_SCR_MODE) {
+    openScreensaver(null);
+    return;
+  }
+
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
     return ['media', 'audioCapture', 'microphone', 'speech'].includes(permission);
   });
@@ -1132,11 +1309,17 @@ app.whenReady().then(() => {
 
   applyAutoStart(readWindowPrefs().autoStart);
   createWindow();
+  if (OPEN_SS_SETTINGS_ON_START && mainWindow) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      showWindowClean();
+      mainWindow?.webContents.send('catnip:command', 'open_screensaver_settings');
+    });
+  }
   createTray();
   startTelemetryFileWatcher();
   startIdleMonitor();
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' && isQuitting) app.quit();
+  if (process.platform !== 'darwin' && (isQuitting || IS_NATIVE_SCR_MODE)) app.quit();
 });

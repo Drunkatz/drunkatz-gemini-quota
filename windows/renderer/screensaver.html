@@ -347,6 +347,7 @@
     }
 
     hydrateFromStore();
+    setInterval(hydrateFromStore, 5000);
     applySnapshot(snap);
     requestAnimationFrame(animate);
   </script>

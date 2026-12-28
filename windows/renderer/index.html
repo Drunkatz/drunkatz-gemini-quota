@@ -389,6 +389,16 @@
     let replyTimer = null;
 
     let editingPoolId = null;
+    let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
+
+    async function refreshWindowsScrStatus() {
+      if (!isElectron || !window.catnipDesktop.getWindowsScrStatus) return;
+      try {
+        const st = await window.catnipDesktop.getWindowsScrStatus();
+        windowsScrStatus = { ...windowsScrStatus, ...(st || {}) };
+        render();
+      } catch (_) {}
+    }
 
     function buildScreensaverSnapshot(report) {
       const trackedPools = (report.activePools || []).map((p) => ({
@@ -1385,6 +1395,17 @@
               <button class="btn-sm mint" id="btn-launch-ss-now">🖥️ เปิดพักหน้าจอเดี๋ยวนี้</button>
               <button class="btn-sm" id="btn-test-lock-alert" style="border-color:var(--cyan);color:var(--cyan)">🔔 ทดสอบแจ้งเตือนหน้าจอล็อก</button>
             </div>
+            <div style="margin-top:10px;padding:10px;border-radius:12px;background:var(--bg-elev);border:1px solid rgba(52,245,181,0.32);">
+              <div style="font-size:11.5px;font-weight:800;color:var(--mint)">🪟 Windows Screen Saver จริง (ไฟล์ CatnipQuota.scr)</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4">
+                สถานะระบบ Windows: <b style="color:${windowsScrStatus.registered ? 'var(--mint)' : '#cbd5e1'}">${windowsScrStatus.registered ? '🟢 ลงทะเบียน CatnipQuota.scr แล้ว (ทำงานคู่หน้าจอล็อก Windows ได้!)' : '⚪ ยังไม่ได้ลงทะเบียนเป็น Screen Saver หลักของ Windows'}</b>
+              </div>
+              <div class="btn-row" style="margin-top:7px">
+                <button class="btn-sm mint" id="btn-register-win-scr">🪟 ตั้งเป็น Windows Screen Saver จริง (.scr)</button>
+                <button class="btn-sm" id="btn-open-win-scr-settings" style="border-color:var(--violet);color:#c4b5fd">⚙️ เปิดหน้าตั้งค่า Windows Screen Saver</button>
+              </div>
+              ${windowsScrStatus.message ? `<div style="font-size:10.5px;color:var(--cyan);margin-top:6px">${windowsScrStatus.message}</div>` : ''}
+            </div>
           </div>
           <div class="card" style="border-color:rgba(52,245,181,0.55)">
             <div style="font-weight:800;font-size:13px;color:var(--mint);margin-bottom:6px">⚡ ซิงค์โควต้าจริงแบบ Realtime (Google Session + Local Log + API)</div>
@@ -1486,6 +1507,25 @@
         document.getElementById('btn-launch-ss-now').onclick = () => {
           if (isElectron && window.catnipDesktop.launchScreensaver) {
             window.catnipDesktop.launchScreensaver(buildScreensaverSnapshot(r));
+          }
+        };
+        document.getElementById('btn-register-win-scr').onclick = async () => {
+          if (!isElectron || !window.catnipDesktop.registerWindowsScr) return;
+          windowsScrStatus.message = '⏳ กำลังลงทะเบียน CatnipQuota.scr เข้าสู่ระบบ Windows...';
+          render();
+          const res = await window.catnipDesktop.registerWindowsScr(state.screensaverIdleMinutes || 3);
+          if (res && res.ok) {
+            windowsScrStatus.registered = true;
+            windowsScrStatus.activePath = res.installedPath || '';
+            windowsScrStatus.message = `✅ ตั้ง CatnipQuota.scr เป็น Windows Screen Saver จริงแล้ว! (ว่าง ${Math.round((res.timeoutSec || 180) / 60)} นาที • กดปุ่มข้างๆ เพื่อเปิดดู Preview ใน Windows ได้เลย)`;
+          } else {
+            windowsScrStatus.message = `⚠️ ลงทะเบียนไม่สำเร็จ: ${res?.error || 'ไม่ทราบสาเหตุ'}`;
+          }
+          render();
+        };
+        document.getElementById('btn-open-win-scr-settings').onclick = () => {
+          if (isElectron && window.catnipDesktop.openWindowsScrSettings) {
+            window.catnipDesktop.openWindowsScrSettings();
           }
         };
         document.getElementById('btn-test-lock-alert').onclick = () => {
@@ -1650,6 +1690,8 @@
     if (isElectron && window.catnipDesktop.onCommand) {
       window.catnipDesktop.onCommand((cmd) => {
         if (cmd === 'expand_home') { activeTab = 'ADVISOR'; setExpanded(true); }
+        if (cmd === 'open_screensaver_settings') { activeTab = 'SYNC'; setExpanded(true); refreshWindowsScrStatus(); }
+        if (cmd === 'refresh_scr_status') refreshWindowsScrStatus();
         if (cmd === 'live_sync_now') runLiveSync(true, true);
         if (cmd === 'voice_mic') triggerVoiceRecognition(!isExpanded);
         if (cmd === 'theme_transparent') setBubbleTheme('transparent');
@@ -1735,6 +1777,7 @@
     }
 
     loadPersisted();
+    refreshWindowsScrStatus();
     requestAnimationFrame(tick);
   </script>
 </body>

@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v1.8.0) 🐱🌿🔒
-**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync + เลือกเฉพาะ Pool ที่ใช้จริง + หน้าจอล็อก & โหมดพักหน้าจอนับถอยหลัง — Android APK & Windows Desktop Installer**
+# Catnip Quota Jar (v1.8.1) 🐱🌿🪟
+**แมวเมาแคทนิปเฝ้าโควต้า Google AI Environment แบบ Realtime Live Sync + เลือกเฉพาะ Pool ที่ใช้จริง + Windows Screen Saver แท้ (`.scr`) นับถอยหลังรีเซ็ตโควต้า — Android APK & Windows Desktop**
 
 <p align="center">
   <img src="docs/assets/catnip_christmas_cover_8bit.jpg" alt="Catnip Quota Jar 8-bit Christmas Cover" width="760" />
@@ -10,16 +10,29 @@
   <img src="docs/assets/catnip_poster_v16_en.jpg" alt="Catnip Quota Jar v1.6 English Poster" width="380" />
 </p>
 
-## ดาวน์โหลดทันที (v1.8.0 — Lock Screen + Screen Saver Countdown + เลือก Pool ที่ใช้จริง 🔒⏳✨)
-- 📱 **Android APK (`v1.8.0`, 12 MB — Signed Release, ไม่ขอสิทธิ์ `RECORD_AUDIO`)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1iP49Cmb2P1yg4JIbyHh138-OGZw5NEYp/view)
-- 💻 **Windows Desktop Installer (`v1.8.0 .exe`, 81 MB — Screen Saver นับถอยหลัง + แจ้งเตือนหน้าจอล็อก + System Tray)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1Aimak3HEWu5c2RTn7WrXRfWJV9Y7RqcN/view) • [โฟลเดอร์รวมทั้งหมด](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
+## ดาวน์โหลดทันที (v1.8.1 — Native Windows Screen Saver `.scr` + นาฬิกานับถอยหลัง + เลือก Pool ที่ใช้จริง 🪟⏳🔒)
+- 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
+- 💻 **Windows Desktop Installer (`v1.8.1 .exe`, 81 MB — แถมติดตั้ง & ลงทะเบียน `CatnipQuota.scr` ให้อัตโนมัติ!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1gCbFmlNQIyFk63NrW9zLuEZHyvgod2Ea/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.1)
+- 📱 **Android APK (`v1.8.0`, 12 MB — Lock Screen Widget + Rich Notification + เลือก Pool ที่ใช้จริง)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v1.8.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1iP49Cmb2P1yg4JIbyHh138-OGZw5NEYp/view)
+- 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์ (`v1.5+`)**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
 - 🎨 **โปสเตอร์ฟีเจอร์สายกาว `v1.6`**:
   - 🇹🇭 ภาษาไทย: [GitHub](docs/assets/catnip_poster_v16_th.jpg) • [Google Drive](https://drive.google.com/file/d/1gl_EMDCrH-8XSxz2xTs-pZOI6IMlcjxH/view)
   - 🇬🇧 English: [GitHub](docs/assets/catnip_poster_v16_en.jpg) • [Google Drive](https://drive.google.com/file/d/1ZbZiQP1gKFU0I_KgLA_scJVxz-Gjn6eP/view)
-- 🏷️ **หน้า Release Notes**: [v1.8.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.0)
+- 🏷️ **หน้า Release Notes**: [v1.8.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v1.8.1)
 
 ---
+
+## มีอะไรใหม่ใน v1.8.1 (Windows Screen Saver แท้ `CatnipQuota.scr`! 🪟⏳)
+- 🪟 **ไฟล์ Windows Screen Saver แท้ (`CatnipQuota.scr` 64-bit Native Win32 PE)**:
+  - รองรับคำสั่งมาตรฐาน Windows Screen Saver ครบทุกโหมด:
+    - `/s`: เปิดจอพักเต็มจอครบทุกมอนิเตอร์ (**Multi-Monitor Blackout**) พร้อม **นาฬิกานับถอยหลังขนาดใหญ่ `HH:MM:SS`** ของ Pool ที่ติ๊กเลือกไว้ (เชื่อมต่อหน้าจอ HTML5 แมวเมาดุ๊กดิ๊กเมื่อมีตัวแอป และมี **Native Win32 GDI Fallback** ในตัว ทำงานได้แม้ดาวน์โหลดไฟล์ `.scr` ไปใช้เดี่ยวๆ!)
+    - `/p <HWND>`: แสดง **Live Mini Preview** สดในกรอบจอเล็กของหน้า **Windows Screen Saver Settings** (`desk.cpl`)
+    - `/c`: กดปุ่ม **Settings...** ใน Windows Screen Saver Settings เพื่อเด้งมาหน้าเลือก Pool & ตั้งค่าในแอปทันที
+    - **คลิกขวาที่ `CatnipQuota.scr` → `Install`** เพื่อตั้งเป็น Screen Saver ของ Windows ได้ทันที และติ๊ก **"On resume, display logon screen"** เพื่อใช้งานคู่หน้าจอล็อก Windows ได้จริง!
+- ⚙️ **ปุ่มลงทะเบียน 1 คลิกในแอป & NSIS Installer**:
+  - ตัวติดตั้ง **`Catnip-Quota-Jar-Setup-1.8.1.exe`** แถมตัวเลือกติดตั้งและลงทะเบียน `CatnipQuota.scr` ให้ทันที (ไม่ต้องใช้สิทธิ์ Admin)
+  - เพิ่มปุ่ม **`🪟 ตั้งเป็น Windows Screen Saver จริง (.scr)`** และ **`⚙️ เปิดหน้าตั้งค่า Windows Screen Saver`** ทั้งในแท็บตั้งค่าและเมนูคลิกขวา System Tray
 
 ## มีอะไรใหม่ใน v1.8.0 (Lock Screen + Screen Saver Countdown + เลือก Pool ที่ใช้จริง!)
 - ✅ **ติ๊กเลือก Pool ที่ใช้จริง (แสดงและคำนวณเฉพาะที่เลือก — ทั้ง Android & Windows!)**:

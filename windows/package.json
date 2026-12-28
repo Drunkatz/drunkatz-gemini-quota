@@ -1,11 +1,12 @@
 {
   "name": "catnip-quota-windows",
-  "version": "1.8.0",
-  "description": "Floating Catnip-Drunk Cat Google AI Shared-Pool Quota Jar & Optimizer for Windows",
+  "version": "1.8.1",
+  "description": "Floating Catnip-Drunk Cat Google AI Shared-Pool Quota Jar, Native Windows Screen Saver (.scr) & Optimizer",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node tests/quota-engine.test.js",
+    "build:scr": "cd screensaver-native && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags=\"-H windowsgui -s -w\" -o ../dist/CatnipQuota.scr .",
     "build:win": "electron-builder --win nsis portable"
   },
   "dependencies": {},
