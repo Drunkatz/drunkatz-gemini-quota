@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
-Name "Catnip Quota Jar 2.2.0"
-OutFile "dist/Catnip-Quota-Jar-Setup-2.2.0.exe"
+Name "Catnip Quota Jar 2.2.1"
+OutFile "dist/Catnip-Quota-Jar-Setup-2.2.1.exe"
 Unicode True
 InstallDir "$LOCALAPPDATA\Programs\Catnip Quota Jar"
 InstallDirRegKey HKCU "Software\CatnipQuotaJar" "InstallDir"
@@ -48,7 +48,7 @@ Section "Catnip Quota Jar App (Required)" SecCore
   ; Add/Remove Programs Registration
   WriteRegStr HKCU "Software\CatnipQuotaJar" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "DisplayName" "Catnip Quota Jar (Maewmao)"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "DisplayVersion" "2.2.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "DisplayVersion" "2.2.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "Publisher" "Maewmao Lao Ruang"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "UninstallString" '"$INSTDIR\Uninstall Catnip Quota Jar.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CatnipQuotaJar" "NoModify" 1

@@ -278,6 +278,29 @@ assert.strictEqual(Math.round(engine.primaryRatio(wNb) * 100), 12, 'NotebookLM 8
 assert.strictEqual(wGem.hasVerifiedData, true);
 assert.strictEqual(wNb.hasVerifiedData, true);
 
-console.log('ALL 20 V2.2.0 TESTS PASSED (UNIFIED JSON, REAL-CHROME PLAYWRIGHT, AGY CLAUDE FIX, GCP & OTA)! 🌿🐱');
+// 21. v2.2.1 Exact NotebookLM EylDcb batchexecute RPC dual-window (5h rolling + 7d weekly + exact epoch reset)
+const nblmState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, false) };
+const r5h = Math.floor((t0 + 2 * 3600 * 1000) / 1000);
+const r7d = Math.floor((t0 + 3 * 24 * 3600 * 1000) / 1000);
+const nblmRpcJson = JSON.stringify({
+  notebooklmWindows: [
+    { type: 1, remainingPercent: 62, resetAtEpochSec: r5h },
+    { type: 2, remainingPercent: 45, resetAtEpochSec: r7d }
+  ]
+});
+const rNblm = engine.importUsageText(nblmRpcJson, nblmState, {
+  now: t0,
+  sourceUrl: 'https://notebooklm.google.com/',
+  sourceLabel: '🟢 NotebookLM RPC (EylDcb)'
+});
+assert.strictEqual(rNblm.count, 2, 'Must parse both 5h rolling & 7d weekly windows from EylDcb RPC');
+const nblmPool = nblmState.pools.find((p) => p.poolId === engine.POOL_IDS.NOTEBOOK_LM);
+assert.strictEqual(Math.round(engine.primaryRatio(nblmPool) * 100), 62);
+assert.strictEqual(Math.round(engine.secondaryRatio(nblmPool) * 100), 45);
+assert.strictEqual(nblmPool.hasVerifiedData, true);
+assert.strictEqual(nblmPool.resetAt, r5h * 1000);
+assert.strictEqual(nblmPool.secondaryResetAt, r7d * 1000);
+
+console.log('ALL 21 V2.2.1 TESTS PASSED (NOTEBOOKLM EYLDCB RPC, UNIFIED JSON, AGY CLAUDE FIX, GCP & OTA)! 🌿🐱');
 
 

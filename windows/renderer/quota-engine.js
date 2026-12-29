@@ -858,6 +858,33 @@
           return null;
         };
 
+        // 0a. Exact NotebookLM EylDcb batchexecute RPC payload ({ notebooklmWindows: [{type:1|2, remainingPercent, resetAtEpochSec}] })
+        if (doc && Array.isArray(doc.notebooklmWindows) && doc.notebooklmWindows.length > 0) {
+          for (const w of doc.notebooklmWindows) {
+            if (!w || typeof w.remainingPercent !== 'number') continue;
+            const isWeekly = w.type === 2;
+            setPct(POOL_IDS.NOTEBOOK_LM, w.remainingPercent, isWeekly, 'NotebookLM');
+            if (typeof w.resetAtEpochSec === 'number' && w.resetAtEpochSec > 0) {
+              setResetEpoch(POOL_IDS.NOTEBOOK_LM, w.resetAtEpochSec * 1000, isWeekly);
+            }
+            parsedStructuredJson = true;
+          }
+          if (parsedStructuredJson && count > 0) {
+            const pNb = state.pools.find((x) => x.poolId === POOL_IDS.NOTEBOOK_LM);
+            if (pNb) {
+              pNb.hasVerifiedData = true;
+              pNb.sourceKind = SOURCE_KINDS.EXTENSION;
+            }
+            state.lastSyncedAt = now;
+            if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+            return {
+              count,
+              updates,
+              msg: `ซิงค์ NotebookLM (EylDcb RPC) สำเร็จ ${count} รอบเวลา (${updates.join(', ')})! 🌿`
+            };
+          }
+        }
+
         const seenAgySlots = new Set();
         const walk = (node, groupHint = '', keyName = '') => {
           if (!node || typeof node !== 'object') return;

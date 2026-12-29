@@ -625,6 +625,34 @@ class QuotaRepository(private val appContext: Context) {
                 }
             }
 
+            // 0. Exact NotebookLM EylDcb RPC payload ({ notebooklmWindows: [{type:1|2, remainingPercent, resetAtEpochSec}] })
+            if (text.startsWith("{") && text.contains("notebooklmWindows")) {
+                runCatching {
+                    val rootObj = org.json.JSONObject(text)
+                    val arr = rootObj.optJSONArray("notebooklmWindows")
+                    if (arr != null && arr.length() > 0) {
+                        for (i in 0 until arr.length()) {
+                            val w = arr.optJSONObject(i) ?: continue
+                            val pct = if (w.has("remainingPercent")) w.optDouble("remainingPercent") else continue
+                            val isWeekly = w.optInt("type", 1) == 2
+                            setPoolPct(PlanPresets.POOL_NOTEBOOK_LM, pct, secondary = isWeekly, label = "NotebookLM")
+                            val rstSec = w.optLong("resetAtEpochSec", 0L)
+                            if (rstSec > 0L) {
+                                val deltaMs = rstSec * 1000L - now
+                                if (deltaMs > 0L) setReset(PlanPresets.POOL_NOTEBOOK_LM, deltaMs, secondary = isWeekly)
+                            }
+                        }
+                        val idxNb = pools.indexOfFirst { it.poolId == PlanPresets.POOL_NOTEBOOK_LM }
+                        if (idxNb >= 0) {
+                            pools[idxNb] = pools[idxNb].copy(
+                                sourceKind = com.catnip.quota.model.PoolSourceKind.EXTENSION,
+                                hasVerifiedData = true
+                            )
+                        }
+                    }
+                }
+            }
+
             // 1. Real Google One AI Activity / Flow AI Credits patterns (ignore store/marketing text!)
             val marketingRegex = Regex("""buy|purchase|get more|top up|per month|/mo\b|subscribe|upgrade|ซื้อ|เติมเครดิต|ต่อเดือน""", RegexOption.IGNORE_CASE)
             val creditSlash = Regex("""([\d,]+)\s*(?:/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)""", RegexOption.IGNORE_CASE).find(text)

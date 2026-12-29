@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Catnip Quota Jar — Live Sync Companion",
-  "version": "2.0.0",
-  "description": "ซิงค์โควต้า Google AI (Gemini, Flow, Antigravity, NotebookLM, AI Studio) จาก Chrome/Edge จริงเข้าสู่แอป Catnip Quota Jar บน Windows อัตโนมัติ (Local 127.0.0.1 เท่านั้น)",
+  "version": "2.2.1",
+  "description": "ซิงค์โควต้า Google AI (Gemini, Flow, Antigravity, NotebookLM EylDcb RPC, AI Studio) จาก Chrome/Edge จริงเข้าสู่แอป Catnip Quota Jar บน Windows อัตโนมัติ (Local 127.0.0.1 เท่านั้น)",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": [
     "http://127.0.0.1:47821/*",
@@ -13,6 +13,7 @@
     "https://antigravity.google/*",
     "https://*.antigravity.google/*",
     "https://notebooklm.google.com/*",
+    "https://notebook.google.com/*",
     "https://aistudio.google.com/*"
   ],
   "background": {
@@ -28,9 +29,19 @@
         "https://antigravity.google/*",
         "https://*.antigravity.google/*",
         "https://notebooklm.google.com/*",
+        "https://notebook.google.com/*",
         "https://aistudio.google.com/*"
       ],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://notebooklm.google.com/*",
+        "https://notebook.google.com/*"
+      ],
+      "js": ["notebooklm-rpc.js"],
+      "world": "MAIN",
       "run_at": "document_idle"
     }
   ],

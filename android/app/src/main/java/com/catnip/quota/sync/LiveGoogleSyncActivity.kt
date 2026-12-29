@@ -101,6 +101,59 @@ class LiveGoogleSyncActivity : ComponentActivity() {
                 fun scanCurrentPage(manual: Boolean) {
                     val wv = webViewRef ?: return
                     val activeUrl = wv.url ?: currentUrl
+                    if (activeUrl.contains("notebooklm.google.com") || activeUrl.contains("notebook.google.com")) {
+                        val rpcJs = """
+                            (function(){
+                              try {
+                                if (window.__catnipNblmResult) {
+                                  var r = window.__catnipNblmResult;
+                                  window.__catnipNblmResult = null;
+                                  return r;
+                                }
+                                var wiz = window.WIZ_global_data || {};
+                                if (!wiz.SNlM0e || !wiz.FdrFJe || !wiz.cfb2h) return '';
+                                if (!window.__catnipNblmFetching) {
+                                  window.__catnipNblmFetching = true;
+                                  var u = '/_/LabsTailwindUi/data/batchexecute?rpcids=EylDcb&source-path=%2F&bl=' + encodeURIComponent(wiz.cfb2h) + '&f.sid=' + encodeURIComponent(wiz.FdrFJe) + '&hl=th&rt=c';
+                                  var b = new URLSearchParams({'f.req': JSON.stringify([[['EylDcb','[]',null,'generic']]]), 'at': wiz.SNlM0e});
+                                  fetch(u, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}, body:b.toString(), credentials:'include'})
+                                    .then(function(res){return res.text();})
+                                    .then(function(txt){
+                                      window.__catnipNblmFetching = false;
+                                      var line = txt.split('\n').find(function(l){return l.indexOf('"wrb.fr"')>=0 && l.indexOf('"EylDcb"')>=0;});
+                                      if (!line) return;
+                                      var outer = JSON.parse(line);
+                                      var payload = JSON.parse(outer[0][2]);
+                                      var wins = (payload[1] || []).map(function(w){
+                                        return {type: w[4], remainingPercent: typeof w[7]==='number' ? w[7] : null, resetAtEpochSec: (w[5] && typeof w[5][0]==='number') ? w[5][0] : null};
+                                      }).filter(function(w){return w.remainingPercent !== null;});
+                                      if (wins.length) window.__catnipNblmResult = JSON.stringify({notebooklmWindows: wins});
+                                    })
+                                    .catch(function(){window.__catnipNblmFetching = false;});
+                                }
+                              } catch(e) {}
+                              return '';
+                            })()
+                        """.trimIndent()
+                        wv.evaluateJavascript(rpcJs) { rpcRaw ->
+                            val rpcDecoded = try {
+                                if (rpcRaw.isNullOrBlank() || rpcRaw == "null") ""
+                                else JSONTokener(rpcRaw).nextValue()?.toString().orEmpty()
+                            } catch (_: Exception) { "" }
+                            if (rpcDecoded.contains("notebooklmWindows")) {
+                                val res = repository.importUsageText(
+                                    rawInput = rpcDecoded,
+                                    sourceUrl = activeUrl,
+                                    sourceLabelTh = "🟢 LIVE • NotebookLM RPC (EylDcb)"
+                                )
+                                if (res.startsWith("ซิงค์ Pool สำเร็จ")) {
+                                    syncedHit = true
+                                    statusBanner = "✅ $res"
+                                    return@evaluateJavascript
+                                }
+                            }
+                        }
+                    }
                     wv.evaluateJavascript(
                         "(function(){try{return (document.body && document.body.innerText ? document.body.innerText : '').slice(0,16000);}catch(e){return '';}})()"
                     ) { rawJsResult ->
