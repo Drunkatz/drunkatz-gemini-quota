@@ -67,7 +67,10 @@ function readWindowPrefs() {
     lanSyncToken: '',
     gcpProjectId: '',
     gcpAccessToken: '',
-    gcpWindowMinutes: 60
+    gcpWindowMinutes: 60,
+    ntfyTopic: '',
+    ntfyServer: 'https://ntfy.sh',
+    ntfyThresholdPct: 80
   };
   try {
     const file = getPrefsPath();
@@ -91,7 +94,13 @@ function readWindowPrefs() {
         gcpWindowMinutes:
           typeof data.gcpWindowMinutes === 'number' && data.gcpWindowMinutes >= 5
             ? data.gcpWindowMinutes
-            : defaults.gcpWindowMinutes
+            : defaults.gcpWindowMinutes,
+        ntfyTopic: typeof data.ntfyTopic === 'string' ? data.ntfyTopic : defaults.ntfyTopic,
+        ntfyServer: typeof data.ntfyServer === 'string' && data.ntfyServer.trim() ? data.ntfyServer.trim() : defaults.ntfyServer,
+        ntfyThresholdPct:
+          typeof data.ntfyThresholdPct === 'number' && data.ntfyThresholdPct >= 10 && data.ntfyThresholdPct <= 99
+            ? data.ntfyThresholdPct
+            : defaults.ntfyThresholdPct
       };
     }
     // Migrate legacy autostart config if present
@@ -1526,6 +1535,87 @@ ipcMain.handle('catnip:set-gcp-prefs', (_event, partial) => {
   };
 });
 ipcMain.handle('catnip:fetch-gcp-monitoring', (_event, opts) => fetchGcpMonitoringLive(opts || {}));
+
+function findCompanionFolder() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'companion'),
+    path.join(process.resourcesPath || '', 'companion'),
+    path.join(__dirname, 'companion')
+  ];
+  for (const p of candidates) {
+    try {
+      if (p && fs.existsSync(p) && fs.statSync(p).isDirectory()) return p;
+    } catch (_) {}
+  }
+  return null;
+}
+
+ipcMain.handle('catnip:open-companion-folder', async () => {
+  const dir = findCompanionFolder();
+  if (!dir) return { ok: false, error: 'ไม่พบโฟลเดอร์ companion (Playwright script)' };
+  const errMsg = await shell.openPath(dir);
+  return { ok: !errMsg, path: dir, error: errMsg || '' };
+});
+
+ipcMain.handle('catnip:get-ntfy-prefs', () => {
+  const p = readWindowPrefs();
+  return {
+    ntfyTopic: p.ntfyTopic || '',
+    ntfyServer: p.ntfyServer || 'https://ntfy.sh',
+    ntfyThresholdPct: p.ntfyThresholdPct || 80
+  };
+});
+
+ipcMain.handle('catnip:set-ntfy-prefs', (_event, partial) => {
+  const patch = {};
+  if (typeof partial?.ntfyTopic === 'string') patch.ntfyTopic = partial.ntfyTopic.trim();
+  if (typeof partial?.ntfyServer === 'string' && partial.ntfyServer.trim()) patch.ntfyServer = partial.ntfyServer.trim();
+  if (typeof partial?.ntfyThresholdPct === 'number') patch.ntfyThresholdPct = Math.min(99, Math.max(10, Math.round(partial.ntfyThresholdPct)));
+  const next = saveWindowPrefs(patch);
+  return { ntfyTopic: next.ntfyTopic, ntfyServer: next.ntfyServer, ntfyThresholdPct: next.ntfyThresholdPct };
+});
+
+ipcMain.handle('catnip:send-ntfy-alert', (_event, payload) => {
+  const prefs = readWindowPrefs();
+  const topic = String(payload?.topic || prefs.ntfyTopic || '').trim();
+  const server = String(payload?.server || prefs.ntfyServer || 'https://ntfy.sh').trim().replace(/\/+$/, '');
+  if (!topic) return Promise.resolve({ ok: false, error: 'ยังไม่ได้ตั้งชื่อ ntfy Topic' });
+  const title = String(payload?.title || 'Catnip Quota Alert').slice(0, 120);
+  const body = String(payload?.body || 'ทดสอบแจ้งเตือนจาก Catnip Quota Jar v2.1.0').slice(0, 2000);
+  return new Promise((resolve) => {
+    try {
+      const target = new URL(`${server}/${encodeURIComponent(topic)}`);
+      const mod = target.protocol === 'http:' ? http : https;
+      const buf = Buffer.from(body, 'utf8');
+      const req = mod.request(
+        {
+          hostname: target.hostname,
+          port: target.port || (target.protocol === 'http:' ? 80 : 443),
+          path: target.pathname,
+          method: 'POST',
+          timeout: 12000,
+          headers: {
+            Title: title,
+            Priority: 'high',
+            Tags: 'warning,cat',
+            'Content-Length': buf.length
+          }
+        },
+        (res) => {
+          res.resume();
+          const ok = (res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300;
+          resolve({ ok, status: res.statusCode || 0, error: ok ? '' : `HTTP ${res.statusCode}` });
+        }
+      );
+      req.on('error', (e) => resolve({ ok: false, error: e.message }));
+      req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
+      req.write(buf);
+      req.end();
+    } catch (e) {
+      resolve({ ok: false, error: e.message || 'invalid_url' });
+    }
+  });
+});
 
 function sendLockScreenAlert(payload) {
   try {

@@ -858,6 +858,7 @@
           return null;
         };
 
+        const seenAgySlots = new Set();
         const walk = (node, groupHint = '', keyName = '') => {
           if (!node || typeof node !== 'object') return;
           if (Array.isArray(node)) {
@@ -908,11 +909,18 @@
           }
 
           if (pctVal !== null) {
-            const isClaude = /(claude|anthropic|opus|sonnet|third[_ -]?party|partner|gpt)/i.test(gText);
-            const isGemini = /(gemini|google|neon|carbon|helium|hydrogen)/i.test(gText) || !isClaude;
-            const poolId = isClaude ? POOL_IDS.AGY_CLAUDE : (isGemini ? POOL_IDS.AGY_GEMINI : null);
             const isWeekly = /(week|weekly|7d|7_day|7-day)/i.test(wText);
+            const winKey = isWeekly ? 'w' : 'p';
+            let isClaude = /(claude|anthropic|opus|sonnet|third[_ -]?party|partner|external|non[_ -]?google|3p|gpt|openai)/i.test(gText);
+            const hasGeminiWord = /(gemini|google|neon|carbon|helium|hydrogen)/i.test(gText);
+            // Fix real-world `agy usage --json` double-write: if AGY_GEMINI for this window was already set
+            // and the second model group doesn't explicitly say "gemini", route it to AGY_CLAUDE!
+            if (!isClaude && seenAgySlots.has(`G:${winKey}`) && (!hasGeminiWord || seenAgySlots.has(`G:${winKey}`))) {
+              if (!seenAgySlots.has(`C:${winKey}`)) isClaude = true;
+            }
+            const poolId = isClaude ? POOL_IDS.AGY_CLAUDE : POOL_IDS.AGY_GEMINI;
             if (poolId) {
+              seenAgySlots.add(`${isClaude ? 'C' : 'G'}:${winKey}`);
               setPct(poolId, pctVal, isWeekly, isClaude ? 'AGY Claude' : 'AGY Google');
               parsedStructuredJson = true;
               const rst = parseResetVal(node.resetAt ?? node.reset_at ?? node.resetsAt ?? node.resets_at ?? node.resetTime ?? node.resetIn ?? node.resetsIn ?? node.resets_in);

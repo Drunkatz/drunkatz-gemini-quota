@@ -240,6 +240,20 @@ const v2Report = engine.analyze(v2State);
 assert(v2Report.livePools.length >= 3 && v2Report.uiOnlyPools.length >= 3, 'Must separate livePools vs uiOnlyPools');
 assert.strictEqual(v2Report.verifiedCount, 5, 'Should count exactly 5 verified pools (AGY G, AGY C, Credits, Vertex, Gemini API)');
 
-console.log('ALL 18 V2.0.0 DUAL-WINDOW, REALTIME, ACTIVE-POOL, AGY-JSON, GCP-MONITORING, STRICT-OWNERSHIP & OTA TESTS PASSED! 🌿🐱');
+// 19. v2.1.0 Fix real-world AGY double-write (2nd unnamed/partner group must route to AGY_CLAUDE, never overwrite AGY_GEMINI!)
+const dblState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, false) };
+const dblJson = JSON.stringify([
+  { group: 'model-group-a', weekly: { remainingPercent: 97 }, fiveHour: { remainingPercent: 90 } },
+  { group: 'model-group-b', weekly: { remainingPercent: 100 }, fiveHour: { remainingPercent: 100 } }
+]);
+engine.importUsageText(dblJson, dblState, { now: t0, sourceUrl: 'cli://agy-usage-json', sourceLabel: '🟢 LIVE CLI' });
+const dblG = dblState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_GEMINI);
+const dblC = dblState.pools.find((p) => p.poolId === engine.POOL_IDS.AGY_CLAUDE);
+assert.strictEqual(Math.round(engine.primaryRatio(dblG) * 100), 90, 'AGY Google 5h must stay 90%, NOT be overwritten by 100%!');
+assert.strictEqual(Math.round(engine.secondaryRatio(dblG) * 100), 97, 'AGY Google weekly must stay 97%!');
+assert.strictEqual(Math.round(engine.primaryRatio(dblC) * 100), 100, '2nd model group 5h must route to AGY Claude!');
+assert.strictEqual(Math.round(engine.secondaryRatio(dblC) * 100), 100, '2nd model group weekly must route to AGY Claude!');
+
+console.log('ALL 19 V2.1.0 TESTS PASSED (AGY CLAUDE FIX, GCP MONITORING, STRICT OWNERSHIP, PLAYWRIGHT READY & OTA)! 🌿🐱');
 
 

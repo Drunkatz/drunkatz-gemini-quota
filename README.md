@@ -1,19 +1,27 @@
-# Catnip Quota Jar (v2.0.0) 🐱🌿🚀
-**ยกเครื่องโควต้าใหม่! แยก `LIVE จริง` vs `UI-Only` ชัดเจน • Vertex AI & Gemini API (GCP Cloud Monitoring) • PC → Android LAN Sync Bridge • `agy usage --json` • GitHub OTA Auto-Update • Windows Screen Saver แท้ (`.scr`)**
+# Catnip Quota Jar (v2.1.0) 🐱🌿🚀
+**`AGY Google/Claude` แยกตรงเป๊ะ • แถมสคริปต์ Playwright (Gemini + NotebookLM) • แจ้งเตือนมือถือฟรีด้วย `ntfy.sh` • PC → Android Wi-Fi Sync • GitHub OTA Auto-Update**
+
+> **⚠️ ข้อควรรู้ก่อนใช้:** ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วยนะครับ (`irm https://antigravity.google/cli/install.ps1 | iex`) — ถ้ามีแค่ IDE อย่างเดียวจะไม่ดึงและไม่เตือนโควต้า AGY อัตโนมัติ! **แนะนำที่สุดคือลงทั้ง PC Client + Android Client ให้ Sync กันภายใต้ Wi-Fi เดียวกัน**
 
 <p align="center">
-  <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0 Thai Poster" width="460" />
+  <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0+ Thai Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v2.0.0 — ยกเครื่องโควต้าใหม่ เลิกมั่ว เลิกตีกัน! 🎯☁️📡)
-- 💻 **Windows Desktop Installer (`v2.0.0 .exe`, 81 MB — ใครลง `v1.9.x` แล้วกดอัปเดต Fast OTA ในแอป 508 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1QnRThAnR7qwSH4x9ZqSk62huIkzKkJhb/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.0.0)
-- 📱 **Android APK (`v2.0.0`, 12 MB — ใครลง `v1.9.x` แล้วกดอัปเดตผ่าน GitHub OTA ในแอปได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.0.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1pxUpjfd_hZMQgdwg1_3RAoBqOrkHqklZ/view)
+## ดาวน์โหลดทันที (v2.1.0 — แก้ `AGY Claude`, แถม Playwright + `ntfy.sh`! 🎭📲)
+- 💻 **Windows Desktop Installer (`v2.1.0 .exe`, 81 MB — ใครลง `v1.9.x/v2.0.0` แล้วกดอัปเดต Fast OTA 517 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1GG2tUC0FwXta3-mXPMd-1bkB6TYcJzq8/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0)
+- 📱 **Android APK (`v2.1.0`, 12 MB — ใครลง `v1.9.x/v2.0.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.1.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1fgh00ZxBb3OWJKqWZ3sQd0VEwCmuH6d9/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🏷️ **หน้า Release Notes**: [v2.0.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.0.0)
+- 🏷️ **หน้า Release Notes**: [v2.1.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0)
 
 ---
+
+## มีอะไรใหม่ใน v2.1.0 (แก้ `AGY Google/Claude` + แถม Playwright + `ntfy.sh`!)
+- ⚠️ **เพิ่มคำเตือนชัดเจนในแอปและ README**: ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วย (มีแค่ IDE จะไม่ดึง/ไม่เตือน) และ **แนะนำลง PC Client + Android Client ซิงค์บน Wi-Fi เดียวกัน**
+- 🐛 **แก้บั๊ก `AGY Google` ถูก group ที่ 2 (`100%`) เขียนทับ**: แยก `AGY Google` vs `AGY Claude / Partner Models` ออกจากกันอย่างชัดเจนทั้งรอบ 5 ชม. และรายสัปดาห์
+- 🎭 **แถมสคริปต์ `companion/google_ai_quota_dashboard.py` (Playwright Web Reader)**: อ่านหน้า `gemini.google.com/usage` และ `notebooklm.google.com` บน PC (persistent profile) แล้วยิงเข้า Catnip Windows Bridge (`127.0.0.1:47821`) ให้อัตโนมัติ (ไม่แนะนำรัน Playwright บน Termux Android)
+- 📲 **แจ้งเตือนเข้ามือถือฟรีด้วย `ntfy.sh` ในตัว Windows App**: กรอกชื่อ Topic แล้วกดทดสอบ/ส่งแจ้งเตือนเข้ามือถือ Android/iOS ได้ทันที ไม่ต้องรัน Python!
 
 ## มีอะไรใหม่ใน v2.0.0 (ยกเครื่องโควต้าใหม่! เลิกมั่ว เลิกตีกัน! 🎯☁️📡)
 - 🏷️ **Strict Source-to-Pool Ownership & ป้ายแยกแหล่งข้อมูลจริงทุก Pool**:

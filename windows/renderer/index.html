@@ -392,8 +392,8 @@
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
     let otaStatus = {
-      currentVersion: '2.0.0',
-      latestVersion: '2.0.0',
+      currentVersion: '2.1.0',
+      latestVersion: '2.1.0',
       hasUpdate: false,
       checking: false,
       downloading: false,
@@ -405,6 +405,8 @@
     let lanSyncStatus = { enabled: false, running: false, port: 47822, hasToken: false, token: '', urls: [] };
     let gcpPrefs = { gcpProjectId: '', gcpAccessToken: '', gcpWindowMinutes: 60 };
     let gcpStatusMsg = '';
+    let ntfyPrefs = { ntfyTopic: '', ntfyServer: 'https://ntfy.sh', ntfyThresholdPct: 80 };
+    let ntfyStatusMsg = '';
 
     async function refreshOtaState() {
       if (!isElectron || !window.catnipDesktop.otaGetState) return;
@@ -1711,6 +1713,26 @@
             </label>
             <input class="text-input" id="inp-lan-token" value="${lanSyncStatus.token || ''}" placeholder="PIN/Token กันคนอื่นในวง Wi-Fi (ไม่บังคับ)" style="width:100%;margin-top:6px" />
           </div>
+          <div class="card" style="border-color:rgba(251,191,36,0.65)">
+            <div style="font-weight:800;font-size:13px;color:var(--amber);margin-bottom:4px">⚠️ ต้องลง Antigravity CLI ด้วย! + 🎭 Playwright (Gemini/NotebookLM)</div>
+            <div style="font-size:10px;color:#e2e8f0;line-height:1.45;background:rgba(251,191,36,0.1);padding:7px 9px;border-radius:9px;margin-bottom:7px;">
+              • <b>ต้องติดตั้ง Antigravity CLI (<code>agy</code>) ในคอมด้วยนะครับ!</b> มีแค่ IDE อย่างเดียวจะไม่ดึงและไม่เตือนโควต้า AGY อัตโนมัติ<br/>
+              • <b>แนะนำที่สุด:</b> ลงทั้ง <b>PC Client + Android Client</b> แล้วเปิด LAN Sync (พอร์ต <code>47822</code>) ภายใต้ <b>Wi-Fi เดียวกัน</b>
+            </div>
+            <div style="font-size:10px;color:var(--muted);line-height:1.4;margin-bottom:6px;">
+              สำหรับ <b>Gemini App</b> (<code>gemini.google.com/usage</code>) และ <b>NotebookLM</b> ที่ไม่มี API: รันสคริปต์ Playwright บน PC (จะส่งเข้าโถ <code>127.0.0.1:47821</code> ให้อัตโนมัติ!)
+            </div>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn-sm" id="btn-open-companion-dir" style="border-color:var(--violet);color:#c4b5fd">🎭 เปิดโฟลเดอร์ Playwright Companion</button>
+            </div>
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:4px">📲 แจ้งเตือนเข้ามือถือฟรีด้วย ntfy.sh (ไม่ต้องรัน Python!)</div>
+            <div style="display:flex;gap:6px;margin-bottom:6px;">
+              <input class="text-input" id="inp-ntfy-topic" value="${ntfyPrefs.ntfyTopic || ''}" placeholder="ชื่อ Topic ส่วนตัว (เช่น my-ai-quota-9x7k)" style="flex:1" />
+              <button class="btn-sm mint" id="btn-ntfy-save">บันทึก</button>
+              <button class="btn-sm" id="btn-ntfy-test" style="border-color:var(--cyan);color:var(--cyan)">ทดสอบ</button>
+            </div>
+            ${ntfyStatusMsg ? `<div style="font-size:10px;color:var(--cyan)">${ntfyStatusMsg}</div>` : ''}
+          </div>
           <div class="card">
             <div style="font-weight:800;font-size:13px;margin-bottom:6px">🌐 เปิดหน้าเช็กโควต้าจริงของ Google (UI-Only)</div>
             <div class="btn-row">
@@ -1768,6 +1790,34 @@
           if (isElectron && window.catnipDesktop.setLanSync) {
             lanSyncStatus = await window.catnipDesktop.setLanSync({ enabled: lanSyncStatus.enabled, token });
           }
+        };
+        document.getElementById('btn-open-companion-dir').onclick = async () => {
+          if (!isElectron || !window.catnipDesktop.openCompanionFolder) return;
+          const res = await window.catnipDesktop.openCompanionFolder();
+          ntfyStatusMsg = res && res.ok
+            ? `🎭 เปิดโฟลเดอร์ Playwright แล้ว (${res.path}) — รัน: python google_ai_quota_dashboard.py --web-login`
+            : `⚠️ ${res?.error || 'ไม่พบโฟลเดอร์ companion'}`;
+          render();
+        };
+        document.getElementById('btn-ntfy-save').onclick = async () => {
+          const topic = (document.getElementById('inp-ntfy-topic').value || '').trim();
+          ntfyPrefs = { ...ntfyPrefs, ntfyTopic: topic };
+          if (isElectron && window.catnipDesktop.setNtfyPrefs) {
+            ntfyPrefs = await window.catnipDesktop.setNtfyPrefs(ntfyPrefs);
+          }
+          ntfyStatusMsg = topic ? `✓ บันทึก ntfy Topic "${topic}" แล้ว!` : 'ล้าง ntfy Topic แล้ว';
+          render();
+        };
+        document.getElementById('btn-ntfy-test').onclick = async () => {
+          const topic = (document.getElementById('inp-ntfy-topic').value || '').trim();
+          if (!isElectron || !window.catnipDesktop.sendNtfyAlert) return;
+          const res = await window.catnipDesktop.sendNtfyAlert({
+            topic,
+            title: `Catnip Quota Jar v2.1.0 • เหลือ ${r.overallPct}%`,
+            body: `ทดสอบส่งแจ้งเตือนเข้ามือถือจาก PC สำเร็จ! (LIVE ${r.verifiedCount} / UI-Only ${r.uiOnlyPools.length})`
+          });
+          ntfyStatusMsg = res && res.ok ? `📲 ส่งแจ้งเตือนเข้า ntfy.sh/${topic} สำเร็จแล้ว!` : `⚠️ ${res?.error || 'ส่งไม่สำเร็จ'}`;
+          render();
         };
         document.getElementById('btn-sync-ota-check').onclick = () => checkOtaFromUi();
         const btnSyncOtaInstall = document.getElementById('btn-sync-ota-install');
@@ -2103,6 +2153,9 @@
     }
     if (isElectron && window.catnipDesktop.getLanSyncStatus) {
       window.catnipDesktop.getLanSyncStatus().then((st) => { if (st) { lanSyncStatus = { ...lanSyncStatus, ...st }; render(); } }).catch(() => {});
+    }
+    if (isElectron && window.catnipDesktop.getNtfyPrefs) {
+      window.catnipDesktop.getNtfyPrefs().then((p) => { if (p) { ntfyPrefs = { ...ntfyPrefs, ...p }; render(); } }).catch(() => {});
     }
     requestAnimationFrame(tick);
   </script>

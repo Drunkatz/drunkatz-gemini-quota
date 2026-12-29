@@ -179,7 +179,8 @@ fun AccountSyncScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "ล็อกอินบัญชี Google ของคุณในหน้าต่าง Live Sync ครั้งเดียว (เก็บคุกกี้ถาวร) แล้วแอปจะสแกนเครดิต/โควต้าและเวลารีเซ็ตจริงอัปเดตทั้งแอป Float และ Widget ทันที!",
+                    text = "ล็อกอินบัญชี Google ของคุณในหน้าต่าง Live Sync ครั้งเดียว (เก็บคุกกี้ถาวร) แล้วแอปจะสแกนเครดิต/โควต้าและเวลารีเซ็ตจริงอัปเดตทั้งแอป Float และ Widget ทันที!\n\n" +
+                        "⚠️ หมายเหตุสำคัญ: ต้องติดตั้ง Antigravity CLI (agy) ในคอมด้วยนะครับ (มีแค่ IDE จะไม่ดึง/ไม่เตือนโควต้า AGY) • แนะนำที่สุดคือลงทั้ง PC Client + Android Client ให้ Sync กันภายใต้ Wi-Fi เดียวกัน • ส่วน Playwright (Gemini/NotebookLM) ให้รันบน PC เท่านั้น ไม่แนะนำบน Termux มือถือ (ใช้ ntfy.sh รับแจ้งเตือนเข้ามือถือฟรีแทนได้เลย!)",
                     color = CatnipColors.TextSecondary,
                     fontSize = 11.5.sp
                 )
