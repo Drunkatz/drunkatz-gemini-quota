@@ -908,6 +908,26 @@
             pctVal = 100 - (node.used / (node.limit ?? node.total)) * 100;
           }
 
+          if (typeof node.service === 'string' && typeof node.pct_used === 'number' && Number.isFinite(node.pct_used)) {
+            const svcLow = node.service.toLowerCase();
+            const remPct = Math.max(0, Math.min(100, 100 - node.pct_used));
+            if (svcLow.includes('gemini')) {
+              setPct(POOL_IDS.GEMINI_APP, remPct, false, 'Gemini App');
+              parsedStructuredJson = true;
+              if (node.reset_at && node.reset_at !== '-') {
+                const dur = parseResetDurationMs(String(node.reset_at));
+                if (dur) setReset(POOL_IDS.GEMINI_APP, dur, dur > DUR_DAY);
+              }
+            } else if (svcLow.includes('notebook')) {
+              setPct(POOL_IDS.NOTEBOOK_LM, remPct, false, 'NotebookLM');
+              parsedStructuredJson = true;
+              if (node.reset_at && node.reset_at !== '-') {
+                const dur = parseResetDurationMs(String(node.reset_at));
+                if (dur) setReset(POOL_IDS.NOTEBOOK_LM, dur, dur > DUR_DAY);
+              }
+            }
+          }
+
           if (pctVal !== null) {
             const isWeekly = /(week|weekly|7d|7_day|7-day)/i.test(wText);
             const winKey = isWeekly ? 'w' : 'p';
@@ -943,13 +963,17 @@
           for (const u of updates) {
             const targetId = /^AGY Google/i.test(u) ? POOL_IDS.AGY_GEMINI
               : /^AGY Claude/i.test(u) ? POOL_IDS.AGY_CLAUDE
-              : /^AI Credits/i.test(u) ? POOL_IDS.FLOW_CREDITS : null;
+              : /^AI Credits/i.test(u) ? POOL_IDS.FLOW_CREDITS
+              : /^Gemini App/i.test(u) ? POOL_IDS.GEMINI_APP
+              : /^NotebookLM/i.test(u) ? POOL_IDS.NOTEBOOK_LM : null;
             if (!targetId) continue;
             const p = state.pools.find((x) => x.poolId === targetId);
             if (p) {
               p.hasVerifiedData = true;
               if (isCli && (targetId === POOL_IDS.AGY_GEMINI || targetId === POOL_IDS.AGY_CLAUDE)) {
                 p.sourceKind = SOURCE_KINDS.LIVE_CLI;
+              } else if (targetId === POOL_IDS.GEMINI_APP || targetId === POOL_IDS.NOTEBOOK_LM) {
+                p.sourceKind = SOURCE_KINDS.EXTENSION;
               }
             }
           }

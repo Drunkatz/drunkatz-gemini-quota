@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v2.1.0) 🐱🌿🚀
-**`AGY Google/Claude` แยกตรงเป๊ะ • แถมสคริปต์ Playwright (Gemini + NotebookLM) • แจ้งเตือนมือถือฟรีด้วย `ntfy.sh` • PC → Android Wi-Fi Sync • GitHub OTA Auto-Update**
+# Catnip Quota Jar (v2.2.0) 🐱🌿🚀
+**1-Click Unified JSON Reader (Chrome จริง + แท็บไทย “การใช้งานและขีดจำกัดของ AI”) • Android Antigravity Mobile Reader (ไม่ต้อง Root / ไม่ต้องใช้ PC!) • GitHub OTA Auto-Update**
 
 > **⚠️ ข้อควรรู้ก่อนใช้:** ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วยนะครับ (`irm https://antigravity.google/cli/install.ps1 | iex`) — ถ้ามีแค่ IDE อย่างเดียวจะไม่ดึงและไม่เตือนโควต้า AGY อัตโนมัติ! **แนะนำที่สุดคือลงทั้ง PC Client + Android Client ให้ Sync กันภายใต้ Wi-Fi เดียวกัน**
 
@@ -7,15 +7,23 @@
   <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0+ Thai Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v2.1.0 — แก้ `AGY Claude`, แถม Playwright + `ntfy.sh`! 🎭📲)
-- 💻 **Windows Desktop Installer (`v2.1.0 .exe`, 81 MB — ใครลง `v1.9.x/v2.0.0` แล้วกดอัปเดต Fast OTA 517 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1GG2tUC0FwXta3-mXPMd-1bkB6TYcJzq8/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0)
-- 📱 **Android APK (`v2.1.0`, 12 MB — ใครลง `v1.9.x/v2.0.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.1.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/1fgh00ZxBb3OWJKqWZ3sQd0VEwCmuH6d9/view)
+## ดาวน์โหลดทันที (v2.2.0 — 1-Click Unified JSON + อ่าน Antigravity Mobile ตรง! ⚡📱)
+- 💻 **Windows Desktop Installer (`v2.2.0 .exe`, 81 MB — ใครลง `v1.9.x–v2.1.0` แล้วกดอัปเดต Fast OTA 522 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1DbBrCEgiBBVIFx1OCxNSTrFYphsnLV4q/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.0)
+- 📱 **Android APK (`v2.2.0`, 12 MB — ใครลง `v1.9.x–v2.1.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.0.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/13sfC-sxMLHMlG7BpJAfA3HLe_SQLMocj/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🏷️ **หน้า Release Notes**: [v2.1.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0)
+- 🏷️ **หน้า Release Notes**: [v2.2.0 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.0)
 
 ---
+
+## มีอะไรใหม่ใน v2.2.0 (1-Click Unified JSON + ดึง Antigravity Mobile ตรงบนมือถือ!)
+- ⚡ **Windows 1-Click Unified JSON Reader (ไม่ต้องเปิดหลายเทอร์มินัล!)**:
+  - เปลี่ยนมาใช้ **Google Chrome จริงในเครื่อง** (ไม่ต้องโหลด Playwright Chromium เพิ่ม!) + รองรับแท็บภาษาไทยของ NotebookLM (**“การใช้งานและขีดจำกัดของ AI”**)
+  - กดปุ่ม **`🔑 ล็อกอิน Chrome 1 ครั้ง`** แล้วต่อไปกดแค่ **`⚡ อ่าน JSON ทีเดียวจบ (Gemini+NB)`** ในแอป ตัวอ่าน `quota-engine.js` จะซิงค์เข้าโถให้อัตโนมัติทันที!
+- 📱 **Android Antigravity Mobile Reader (ไม่ต้อง Root / ไม่ต้องใช้ PC!)**:
+  - เพิ่ม **`AntigravityUsageAccessibilityService`** แบบเลือกเปิดเอง (กดปุ่ม **`👁️ เปิดสิทธิ์อ่านหน้าจอ Usage (Accessibility)`** ในแท็บบัญชี/ซิงค์)
+  - แค่เปิดหน้า `Settings > Usage` ในแอป **Antigravity Mobile**, **Gemini App**, หรือ **NotebookLM** (`การใช้งานและขีดจำกัดของ AI`) แอปจะดูด `%` และเวลารีเซ็ตเข้าโถ + Float + Widget บนเครื่องทันที (ไม่ส่งข้อมูลออกนอกเครื่อง!)
 
 ## มีอะไรใหม่ใน v2.1.0 (แก้ `AGY Google/Claude` + แถม Playwright + `ntfy.sh`!)
 - ⚠️ **เพิ่มคำเตือนชัดเจนในแอปและ README**: ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วย (มีแค่ IDE จะไม่ดึง/ไม่เตือน) และ **แนะนำลง PC Client + Android Client ซิงค์บน Wi-Fi เดียวกัน**

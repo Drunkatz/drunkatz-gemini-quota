@@ -254,6 +254,30 @@ assert.strictEqual(Math.round(engine.secondaryRatio(dblG) * 100), 97, 'AGY Googl
 assert.strictEqual(Math.round(engine.primaryRatio(dblC) * 100), 100, '2nd model group 5h must route to AGY Claude!');
 assert.strictEqual(Math.round(engine.secondaryRatio(dblC) * 100), 100, '2nd model group weekly must route to AGY Claude!');
 
-console.log('ALL 19 V2.1.0 TESTS PASSED (AGY CLAUDE FIX, GCP MONITORING, STRICT OWNERSHIP, PLAYWRIGHT READY & OTA)! 🌿🐱');
+// 20. v2.2.0 Unified JSON Reader: parse web[] (Gemini App & NotebookLM Thai tab output) cleanly in 1 shot!
+const webJsonState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, false) };
+const webUnifiedJson = JSON.stringify({
+  web: {
+    status: 'ok',
+    items: [
+      { service: 'Gemini App', pct_used: 64, reset_at: 'Resets in 2h 15m', note: 'active' },
+      { service: 'NotebookLM', pct_used: 88, reset_at: 'Resets in 1h 30m', note: 'limit' }
+    ]
+  }
+});
+const rWebJson = engine.importUsageText(webUnifiedJson, webJsonState, {
+  now: t0,
+  sourceUrl: 'local://unified-json',
+  sourceLabel: '🟢 Unified JSON'
+});
+assert(rWebJson.count >= 2, 'Must parse both Gemini App & NotebookLM from unified web[] JSON');
+const wGem = webJsonState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP);
+const wNb = webJsonState.pools.find((p) => p.poolId === engine.POOL_IDS.NOTEBOOK_LM);
+assert.strictEqual(Math.round(engine.primaryRatio(wGem) * 100), 36, 'Gemini 64% used = 36% left');
+assert.strictEqual(Math.round(engine.primaryRatio(wNb) * 100), 12, 'NotebookLM 88% used = 12% left');
+assert.strictEqual(wGem.hasVerifiedData, true);
+assert.strictEqual(wNb.hasVerifiedData, true);
+
+console.log('ALL 20 V2.2.0 TESTS PASSED (UNIFIED JSON, REAL-CHROME PLAYWRIGHT, AGY CLAUDE FIX, GCP & OTA)! 🌿🐱');
 
 

@@ -392,8 +392,8 @@
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
     let otaStatus = {
-      currentVersion: '2.1.0',
-      latestVersion: '2.1.0',
+      currentVersion: '2.2.0',
+      latestVersion: '2.2.0',
       hasUpdate: false,
       checking: false,
       downloading: false,
@@ -1723,7 +1723,9 @@
               สำหรับ <b>Gemini App</b> (<code>gemini.google.com/usage</code>) และ <b>NotebookLM</b> ที่ไม่มี API: รันสคริปต์ Playwright บน PC (จะส่งเข้าโถ <code>127.0.0.1:47821</code> ให้อัตโนมัติ!)
             </div>
             <div class="btn-row" style="margin-bottom:8px;">
-              <button class="btn-sm" id="btn-open-companion-dir" style="border-color:var(--violet);color:#c4b5fd">🎭 เปิดโฟลเดอร์ Playwright Companion</button>
+              <button class="btn-sm mint" id="btn-pw-read-json">⚡ อ่าน JSON ทีเดียวจบ (Gemini+NB)</button>
+              <button class="btn-sm" id="btn-pw-login" style="border-color:var(--cyan);color:var(--cyan)">🔑 ล็อกอิน Chrome 1 ครั้ง</button>
+              <button class="btn-sm" id="btn-open-companion-dir" style="border-color:var(--violet);color:#c4b5fd">📂 เปิดโฟลเดอร์สคริปต์</button>
             </div>
             <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:4px">📲 แจ้งเตือนเข้ามือถือฟรีด้วย ntfy.sh (ไม่ต้องรัน Python!)</div>
             <div style="display:flex;gap:6px;margin-bottom:6px;">
@@ -1790,6 +1792,37 @@
           if (isElectron && window.catnipDesktop.setLanSync) {
             lanSyncStatus = await window.catnipDesktop.setLanSync({ enabled: lanSyncStatus.enabled, token });
           }
+        };
+        document.getElementById('btn-pw-login').onclick = async () => {
+          if (!isElectron || !window.catnipDesktop.runUnifiedJson) return;
+          ntfyStatusMsg = '🔑 กำลังเปิด Google Chrome จริง... ล็อกอิน Gemini & NotebookLM แล้วปิดหน้าต่างได้เลย';
+          render();
+          const res = await window.catnipDesktop.runUnifiedJson({ webLogin: true });
+          ntfyStatusMsg = res && res.ok ? `✅ ${res.message}` : `⚠️ ${res?.error || 'เปิดเบราว์เซอร์ไม่สำเร็จ'}`;
+          render();
+        };
+        document.getElementById('btn-pw-read-json').onclick = async () => {
+          if (!isElectron || !window.catnipDesktop.runUnifiedJson) return;
+          ntfyStatusMsg = '⏳ กำลังอ่าน Gemini Usage + NotebookLM (การใช้งานและขีดจำกัดของ AI) เป็น JSON...';
+          render();
+          const res = await window.catnipDesktop.runUnifiedJson({ webLogin: false });
+          if (res && res.ok && res.text) {
+            const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
+            const parsed = CatnipEngine.importUsageText(res.text, targetState, {
+              now: Date.now(),
+              sourceUrl: 'local://unified-json',
+              sourceLabel: '🟢 Unified JSON (Chrome จริง)'
+            });
+            if (parsed.count > 0) {
+              ntfyStatusMsg = `✅ ซิงค์สำเร็จ ${parsed.count} จุด (${parsed.updates.join(', ')})`;
+              saveState();
+            } else {
+              ntfyStatusMsg = '⚠️ อ่านหน้าเว็บได้แต่ยังไม่พบ % — ลองกด "🔑 ล็อกอิน Chrome 1 ครั้ง" หรือเปิดแท็บ "การใช้งานและขีดจำกัดของ AI" ใน Chrome';
+            }
+          } else {
+            ntfyStatusMsg = `⚠️ ${res?.error || 'อ่าน JSON ไม่สำเร็จ'}`;
+          }
+          render();
         };
         document.getElementById('btn-open-companion-dir').onclick = async () => {
           if (!isElectron || !window.catnipDesktop.openCompanionFolder) return;

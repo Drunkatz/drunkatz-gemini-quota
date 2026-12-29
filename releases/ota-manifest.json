@@ -1,22 +1,22 @@
 {
-  "version": "2.1.0",
-  "versionCode": 18,
-  "publishedAt": "2026-12-29T02:08:00Z",
-  "releaseNotesTh": "• ⚠️ ต้องติดตั้ง Antigravity CLI (agy) ในคอมด้วยนะครับ (มีแค่ IDE จะไม่ดึง/ไม่เตือนโควต้า AGY!) • แนะนำที่สุดคือลง PC Client + Android Client ซิงค์บน Wi-Fi เดียวกัน\n• แก้บั๊ก AGY Google ถูกเขียนทับเป็น 100% จาก group ที่ 2 — แยก AGY Google vs AGY Claude ตรงเป๊ะแล้ว!\n• แถมสคริปต์ Playwright Companion (Gemini App gemini.google.com/usage + NotebookLM) ส่งเข้า Catnip Bridge อัตโนมัติ\n• เพิ่มระบบแจ้งเตือนเข้ามือถือฟรีด้วย ntfy.sh ในแอป Windows (ไม่ต้องรัน Python!)",
-  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0",
+  "version": "2.2.0",
+  "versionCode": 19,
+  "publishedAt": "2026-12-29T03:19:00Z",
+  "releaseNotesTh": "• Windows 1-Click Unified JSON Reader: กดปุ่ม \"⚡ อ่าน JSON ทีเดียวจบ\" ใช้ Google Chrome จริงอ่านทั้ง Gemini Usage และ NotebookLM (แท็บภาษาไทย \"การใช้งานและขีดจำกัดของ AI\") ในคลิกเดียว\n• Android Antigravity Mobile Reader (ไม่ต้อง Root / ไม่ต้องใช้ PC!): เพิ่มโหมด AccessibilityService แบบเลือกเปิดเอง แค่เปิดหน้า Settings > Usage ในแอป Antigravity Mobile / Gemini / NotebookLM ระบบจะดูด % และเวลารีเซ็ตเข้าโถให้อัตโนมัติบนเครื่อง!\n• รองรับ JSON web[] แบบรวมศูนย์ในตัวอ่านหลัก + ⚠️ ย้ำต้องลง Antigravity CLI (agy) บนคอมด้วยถ้าอยากให้คอมดึง AGY อัตโนมัติ",
+  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.0",
   "android": {
-    "version": "2.1.0",
-    "versionCode": 18,
-    "apkUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.1.0.apk",
-    "sha256": "b98254195dd270b1f71d6edb367f123c62b9be488a4fb49bb0dbfa14e4698841"
+    "version": "2.2.0",
+    "versionCode": 19,
+    "apkUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.0.apk",
+    "sha256": "8bf29f60c3bcc7d874f71d0542eb3dc29e374051d8432a7d96c94215fc221ade"
   },
   "windows": {
-    "version": "2.1.0",
+    "version": "2.2.0",
     "asarUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/windows-ota/app.asar",
-    "asarSha256": "0ac0cbcca8f0daa462a262e9e16d3cc8d6db1868fecae1e623d06a1db53fb17c",
+    "asarSha256": "9af576d6b818c0cc6f291c6d2e906a2554b29bb057c6c829055a8e6bf220467f",
     "scrUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr",
     "scrSha256": "6742243caf32f849b27e31747b44a30aa21afb21a29409cf39ad8f9400cd1723",
-    "installerUrl": "https://drive.google.com/file/d/1GG2tUC0FwXta3-mXPMd-1bkB6TYcJzq8/view",
-    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.1.0"
+    "installerUrl": "https://drive.google.com/file/d/1DbBrCEgiBBVIFx1OCxNSTrFYphsnLV4q/view",
+    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.0"
   }
 }

@@ -1557,6 +1557,31 @@ ipcMain.handle('catnip:open-companion-folder', async () => {
   return { ok: !errMsg, path: dir, error: errMsg || '' };
 });
 
+ipcMain.handle('catnip:run-unified-json', async (_event, opts) => {
+  const dir = findCompanionFolder();
+  const scriptPath = dir ? path.join(dir, 'google_ai_quota_dashboard.py') : '';
+  if (!scriptPath || !fs.existsSync(scriptPath)) {
+    return { ok: false, error: 'ไม่พบไฟล์ google_ai_quota_dashboard.py ในโฟลเดอร์ companion' };
+  }
+  const pyBin = process.platform === 'win32' ? 'python' : 'python3';
+  const args = [scriptPath, '--with-web', '--json', '--skip-agy', '--skip-gcp'];
+  if (opts && opts.webLogin) {
+    args.length = 0;
+    args.push(scriptPath, '--web-login');
+  }
+  const res = await runExecCmd(pyBin, args, opts && opts.webLogin ? 180000 : 90000);
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.stderr || res.stdout || 'รัน Python ไม่สำเร็จ (ตรวจว่าติดตั้ง python และ pip install playwright แล้วหรือยัง)'
+    };
+  }
+  if (opts && opts.webLogin) {
+    return { ok: true, mode: 'login', message: 'บันทึก Chrome Session เรียบร้อยแล้ว!' };
+  }
+  return { ok: true, mode: 'json', text: res.stdout };
+});
+
 ipcMain.handle('catnip:get-ntfy-prefs', () => {
   const p = readWindowPrefs();
   return {

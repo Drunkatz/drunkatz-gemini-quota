@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('catnipDesktop', {
   setGcpPrefs: (partial) => ipcRenderer.invoke('catnip:set-gcp-prefs', partial),
   fetchGcpMonitoring: (opts) => ipcRenderer.invoke('catnip:fetch-gcp-monitoring', opts),
   openCompanionFolder: () => ipcRenderer.invoke('catnip:open-companion-folder'),
+  runUnifiedJson: (opts) => ipcRenderer.invoke('catnip:run-unified-json', opts),
   getNtfyPrefs: () => ipcRenderer.invoke('catnip:get-ntfy-prefs'),
   setNtfyPrefs: (partial) => ipcRenderer.invoke('catnip:set-ntfy-prefs', partial),
   sendNtfyAlert: (payload) => ipcRenderer.invoke('catnip:send-ntfy-alert', payload),

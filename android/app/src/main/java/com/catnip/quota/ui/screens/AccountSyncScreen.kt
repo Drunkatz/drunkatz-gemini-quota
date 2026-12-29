@@ -208,6 +208,37 @@ fun AccountSyncScreen(
             }
         }
 
+        // 0.2 Opt-in On-Device Antigravity Mobile Quota Reader (AccessibilityService — No Root, No PC!)
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            SectionCard(title = "📱 ดึงโควต้าจากแอป Antigravity Mobile โดยตรง (ไม่ต้อง Root / ไม่ต้องใช้ PC!)") {
+                Text(
+                    text = "เปิดสิทธิ์ \"Catnip Quota Reader\" ในหน้า Accessibility ครั้งเดียว จากนั้นแค่เปิดหน้า Settings > Usage ในแอป Antigravity Mobile, Gemini หรือ NotebookLM (แท็บ การใช้งานและขีดจำกัดของ AI) — แอปจะดูด % และเวลารีเซ็ตเข้าโถให้อัตโนมัติบนเครื่องทันที (ไม่ส่งข้อมูลออกนอกเครื่อง)",
+                    color = CatnipColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CatnipColors.CatnipCyan,
+                        contentColor = Color(0xFF042219)
+                    )
+                ) {
+                    Text("👁️ เปิดสิทธิ์อ่านหน้าจอ Usage (Accessibility)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+
         // 0.5 Active Pool Checkboxes (Show & Compute ONLY Checked Pools!)
         item {
             SectionCard(title = "✅ เลือก Pool ที่ใช้จริง (แสดง & คำนวณเฉพาะที่ติ๊ก)") {

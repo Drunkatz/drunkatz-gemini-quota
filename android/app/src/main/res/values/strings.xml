@@ -14,4 +14,7 @@
 
     <string name="widget_3x3_label">Catnip Quota 3×3 (บับเบิ้ลบน+ไมค์กลางล่าง)</string>
     <string name="widget_3x3_desc">วิจเจ็ต 3×3 แถวบนบับเบิ้ลคำพูดแมว แมวถือโถ % โควต้า และไมค์ตรงกลางล่าง</string>
+
+    <string name="a11y_usage_reader_label">Catnip Quota Reader (Antigravity Mobile / Gemini)</string>
+    <string name="a11y_usage_reader_desc">อ่าน % โควต้าและเวลารีเซ็ตเฉพาะเมื่อเปิดหน้า Settings &gt; Usage ในแอป Antigravity, Gemini หรือ NotebookLM (ไม่ส่งข้อมูลออกนอกเครื่อง)</string>
 </resources>
