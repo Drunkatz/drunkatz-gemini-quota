@@ -653,6 +653,144 @@ class QuotaRepository(private val appContext: Context) {
                 }
             }
 
+            // 0b. Exact Gemini App Usage DOM parser (`https://gemini.google.com/usage`, Thai & English UI)
+            val isGeminiUsagePage = urlLow.contains("gemini.google.com/usage")
+                || Regex("""การใช้งานปัจจุบัน|ขีดจำกัดรายสัปดาห์|ขีดจำกัดการใช้งาน""").containsMatchIn(text)
+                || (Regex("""current\s+usage""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+                    && Regex("""weekly\s+limit""", RegexOption.IGNORE_CASE).containsMatchIn(text))
+            if (isGeminiUsagePage) {
+                val thMonths = mapOf(
+                    "ม.ค." to 0, "ก.พ." to 1, "มี.ค." to 2, "เม.ย." to 3, "พ.ค." to 4, "มิ.ย." to 5,
+                    "ก.ค." to 6, "ส.ค." to 7, "ก.ย." to 8, "ต.ค." to 9, "พ.ย." to 10, "ธ.ค." to 11,
+                    "มกราคม" to 0, "กุมภาพันธ์" to 1, "มีนาคม" to 2, "เมษายน" to 3, "พฤษภาคม" to 4, "มิถุนายน" to 5,
+                    "กรกฎาคม" to 6, "สิงหาคม" to 7, "กันยายน" to 8, "ตุลาคม" to 9, "พฤศจิกายน" to 10, "ธันวาคม" to 11
+                )
+                val enMonths = mapOf(
+                    "jan" to 0, "feb" to 1, "mar" to 2, "apr" to 3, "may" to 4, "jun" to 5,
+                    "jul" to 6, "aug" to 7, "sep" to 8, "oct" to 9, "nov" to 10, "dec" to 11
+                )
+
+                fun parseGeminiResetDeltaMs(slice: String): Long? {
+                    Regex("""รีเซ็ต(?:ใน)?วันที่\s*(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)(?:\s*เวลา)?\s*(\d{1,2}):(\d{2})""")
+                        .find(slice)?.let { m ->
+                            val day = m.groupValues[1].toIntOrNull() ?: return@let
+                            val mon = thMonths[m.groupValues[2]] ?: return@let
+                            val hr = m.groupValues[3].toIntOrNull() ?: return@let
+                            val min = m.groupValues[4].toIntOrNull() ?: return@let
+                            val cal = java.util.Calendar.getInstance().apply {
+                                timeInMillis = now
+                                set(java.util.Calendar.MONTH, mon)
+                                set(java.util.Calendar.DAY_OF_MONTH, day)
+                                set(java.util.Calendar.HOUR_OF_DAY, hr)
+                                set(java.util.Calendar.MINUTE, min)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                                if (timeInMillis <= now) add(java.util.Calendar.YEAR, 1)
+                            }
+                            return (cal.timeInMillis - now).takeIf { it > 0L }
+                        }
+                    Regex("""resets?\s+(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:[,\s]+at)?\s+(\d{1,2}):(\d{2})(?:\s*(am|pm))?""", RegexOption.IGNORE_CASE)
+                        .find(slice)?.let { m ->
+                            val mon = enMonths[m.groupValues[1].lowercase().take(3)] ?: return@let
+                            val day = m.groupValues[2].toIntOrNull() ?: return@let
+                            var hr = m.groupValues[3].toIntOrNull() ?: return@let
+                            val min = m.groupValues[4].toIntOrNull() ?: return@let
+                            val ampm = m.groupValues[5].lowercase()
+                            if (ampm == "pm" && hr < 12) hr += 12
+                            if (ampm == "am" && hr == 12) hr = 0
+                            val cal = java.util.Calendar.getInstance().apply {
+                                timeInMillis = now
+                                set(java.util.Calendar.MONTH, mon)
+                                set(java.util.Calendar.DAY_OF_MONTH, day)
+                                set(java.util.Calendar.HOUR_OF_DAY, hr)
+                                set(java.util.Calendar.MINUTE, min)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                                if (timeInMillis <= now) add(java.util.Calendar.YEAR, 1)
+                            }
+                            return (cal.timeInMillis - now).takeIf { it > 0L }
+                        }
+                    Regex("""(?:รีเซ็ต(?:เวลา|ตอน)?|resets?\s+(?:at\s+)?)\s*(\d{1,2}):(\d{2})(?:\s*(am|pm))?""", RegexOption.IGNORE_CASE)
+                        .find(slice)?.let { m ->
+                            var hr = m.groupValues[1].toIntOrNull() ?: return@let
+                            val min = m.groupValues[2].toIntOrNull() ?: return@let
+                            val ampm = m.groupValues[3].lowercase()
+                            if (ampm == "pm" && hr < 12) hr += 12
+                            if (ampm == "am" && hr == 12) hr = 0
+                            val cal = java.util.Calendar.getInstance().apply {
+                                timeInMillis = now
+                                set(java.util.Calendar.HOUR_OF_DAY, hr)
+                                set(java.util.Calendar.MINUTE, min)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                                if (timeInMillis <= now) add(java.util.Calendar.DAY_OF_MONTH, 1)
+                            }
+                            return (cal.timeInMillis - now).takeIf { it > 0L }
+                        }
+                    return parseResetDurationMillis(slice)
+                }
+
+                fun parseUsageRemPct(slice: String): Double? {
+                    Regex("""(?:ใช้ไปแล้ว|ใช้งานแล้ว)\s*(\d+(?:\.\d+)?)\s*%""").find(slice)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let { return (100.0 - it).coerceIn(0.0, 100.0) }
+                    Regex("""(\d+(?:\.\d+)?)\s*%\s*used""", RegexOption.IGNORE_CASE).find(slice)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let { return (100.0 - it).coerceIn(0.0, 100.0) }
+                    Regex("""(?:คงเหลือ|เหลือ)\s*(\d+(?:\.\d+)?)\s*%""").find(slice)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let { return it.coerceIn(0.0, 100.0) }
+                    Regex("""(\d+(?:\.\d+)?)\s*%\s*(?:remaining|left)""", RegexOption.IGNORE_CASE).find(slice)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let { return it.coerceIn(0.0, 100.0) }
+                    Regex("""(\d+(?:\.\d+)?)\s*%""").find(slice)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let { return (100.0 - it).coerceIn(0.0, 100.0) }
+                    return null
+                }
+
+                val curMatch = Regex("""การใช้งานปัจจุบัน|current\s+usage""", RegexOption.IGNORE_CASE).find(text)
+                val wkMatch = Regex("""ขีดจำกัดรายสัปดาห์|weekly\s+limit""", RegexOption.IGNORE_CASE).find(text)
+                val idxCur = curMatch?.range?.first ?: -1
+                val idxWk = wkMatch?.range?.first ?: -1
+                fun sliceFrom(start: Int, other: Int): String {
+                    if (start < 0) return ""
+                    val end = if (other > start) other else minOf(text.length, start + 220)
+                    return text.substring(start, end)
+                }
+
+                var gemHit = false
+                val curSlice = sliceFrom(idxCur, idxWk)
+                val wkSlice = sliceFrom(idxWk, idxCur)
+                if (curSlice.isNotEmpty()) {
+                    parseUsageRemPct(curSlice)?.let {
+                        setPoolPct(PlanPresets.POOL_GEMINI_APP, it, secondary = false, label = "Gemini App")
+                        parseGeminiResetDeltaMs(curSlice)?.let { ms -> setReset(PlanPresets.POOL_GEMINI_APP, ms, secondary = false) }
+                        gemHit = true
+                    }
+                }
+                if (wkSlice.isNotEmpty()) {
+                    parseUsageRemPct(wkSlice)?.let {
+                        setPoolPct(PlanPresets.POOL_GEMINI_APP, it, secondary = true, label = "Gemini App")
+                        parseGeminiResetDeltaMs(wkSlice)?.let { ms -> setReset(PlanPresets.POOL_GEMINI_APP, ms, secondary = true) }
+                        gemHit = true
+                    }
+                }
+                if (gemHit) {
+                    val idxGem = pools.indexOfFirst { it.poolId == PlanPresets.POOL_GEMINI_APP }
+                    if (idxGem >= 0) {
+                        pools[idxGem] = pools[idxGem].copy(
+                            sourceKind = com.catnip.quota.model.PoolSourceKind.EXTENSION,
+                            hasVerifiedData = true
+                        )
+                    }
+                    return@mutateAndSave current.copy(
+                        pools = pools,
+                        simulationLabelTh = null,
+                        realPoolsBackup = null,
+                        syncSourceLabelTh = sourceLabelTh,
+                        lastSyncMessageTh = "✅ อัปเดต Gemini App Usage แล้ว: ${updatedSummary.take(3).joinToString(", ")}",
+                        hasSyncedRealData = true,
+                        account = current.account.copy(lastSyncedEpochMillis = now)
+                    )
+                }
+            }
+
             // 1. Real Google One AI Activity / Flow AI Credits patterns (ignore store/marketing text!)
             val marketingRegex = Regex("""buy|purchase|get more|top up|per month|/mo\b|subscribe|upgrade|ซื้อ|เติมเครดิต|ต่อเดือน""", RegexOption.IGNORE_CASE)
             val creditSlash = Regex("""([\d,]+)\s*(?:/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)""", RegexOption.IGNORE_CASE).find(text)

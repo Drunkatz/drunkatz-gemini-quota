@@ -1,22 +1,22 @@
 {
-  "version": "2.2.1",
-  "versionCode": 20,
-  "publishedAt": "2026-12-29T06:40:00Z",
-  "releaseNotesTh": "• NotebookLM Auto-Sync ผ่าน EylDcb batchexecute RPC (ไม่ต้องก๊อปสคริปต์วางใน DevTools Console!): Chrome/Edge Extension v2.2.1 ยิง RPC EylDcb ให้อัตโนมัติใน MAIN world ทั้งบน notebooklm.google.com และ notebook.google.com แล้วซิงค์เข้าแอป Windows ทันที (อย่าลืมกด ↻ Reload Extension ใน chrome://extensions หรือ edge://extensions)\n• Android LiveGoogleSyncActivity.kt ยิง EylDcb RPC ผ่าน evaluateJavascript เมื่อเปิดหน้า NotebookLM พร้อมรองรับ 2 หน้าต่างโควต้า (5-hour rolling + 7-day weekly) และเวลารีเซ็ตจริงทั้ง Android & Windows\n• มี Fallback อัตโนมัติ: เนื่องจาก EylDcb เป็น RPC ภายในของ Google หาก Google เปลี่ยนรูปแบบในอนาคต แอปจะสลับไปใช้ตัวอ่าน DOM / Playwright / Accessibility แทนได้\n• ⚠️ ย้ำต้องลง Antigravity CLI (agy) บนคอมด้วยถ้าอยากให้คอมดึง AGY อัตโนมัติ และแนะนำ PC + Android ซิงค์กันภายใต้ Wi-Fi เดียวกัน",
-  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.1",
+  "version": "2.2.2",
+  "versionCode": 21,
+  "publishedAt": "2026-12-29T07:07:00Z",
+  "releaseNotesTh": "• อ่านโควต้า Gemini App จากหน้า https://gemini.google.com/usage ได้ตรงเป๊ะ (ทั้งไทย & อังกฤษ โดยไม่ต้องมี RPC!): รองรับ \"การใช้งานปัจจุบัน ใช้ไปแล้ว X%\" (กลับด้านเป็นคงเหลือ 100-X%) + \"รีเซ็ตเวลา HH:MM\" และ \"ขีดจำกัดรายสัปดาห์ ใช้ไปแล้ว Y%\" + \"รีเซ็ตวันที่ D ม.ค. เวลา HH:MM\" ทั้ง Windows & Android\n• เพิ่มความปลอดภัยให้ NotebookLM EylDcb RPC (notebooklm-rpc.js): จำกัด window.postMessage เฉพาะ location.origin เท่านั้น (แทน '*') — at/f.sid/bl ไม่เคยถูกส่งออกหรือบันทึกนอกแท็บเบราว์เซอร์\n• แทนที่และถอด v2.2.1 ออกจาก Repo/Release แล้ว (แนะนำกด ↻ Reload Extension ใน chrome://extensions หรือ edge://extensions)\n• ⚠️ ย้ำต้องลง Antigravity CLI (agy) บนคอมด้วยถ้าอยากให้คอมดึง AGY อัตโนมัติ และแนะนำ PC + Android ซิงค์กันภายใต้ Wi-Fi เดียวกัน",
+  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2",
   "android": {
-    "version": "2.2.1",
-    "versionCode": 20,
-    "apkUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.1.apk",
-    "sha256": "681b21ee80f77b7cdaa50b3373bdd6fff2e5c5b8975ef5830edb78d26da3ba3f"
+    "version": "2.2.2",
+    "versionCode": 21,
+    "apkUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.2.apk",
+    "sha256": "5b6c28977c77f39002131225511cbf8a560f7e52c08043f18388fd0cc2173e38"
   },
   "windows": {
-    "version": "2.2.1",
+    "version": "2.2.2",
     "asarUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/windows-ota/app.asar",
-    "asarSha256": "7772893e618fba7ae2040838f04626912d1b18aa5f29c38eb006e7e9536fd3af",
+    "asarSha256": "00b5aaecf0d010946584e7db48bd5b07ac916bab10f58546e99eba41a424aec5",
     "scrUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr",
     "scrSha256": "6742243caf32f849b27e31747b44a30aa21afb21a29409cf39ad8f9400cd1723",
-    "installerUrl": "https://drive.google.com/file/d/1-6Edf68vtGbm_t1fvUrh_zeMLiJUawng/view",
-    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.1"
+    "installerUrl": "https://drive.google.com/file/d/1x_OulJ9Yi04ZMV5CMnOSFiKpH22v9D2L/view",
+    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2"
   }
 }

@@ -46,7 +46,7 @@
             url: location.href,
             notebooklmWindows
           },
-          '*'
+          location.origin
         );
       }
     } catch (_) {

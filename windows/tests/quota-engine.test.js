@@ -301,6 +301,31 @@ assert.strictEqual(nblmPool.hasVerifiedData, true);
 assert.strictEqual(nblmPool.resetAt, r5h * 1000);
 assert.strictEqual(nblmPool.secondaryResetAt, r7d * 1000);
 
-console.log('ALL 21 V2.2.1 TESTS PASSED (NOTEBOOKLM EYLDCB RPC, UNIFIED JSON, AGY CLAUDE FIX, GCP & OTA)! 🌿🐱');
+// 22. v2.2.2 Exact Gemini App Usage Thai DOM parser (`https://gemini.google.com/usage`: "ใช้ไปแล้ว X%" -> invert to remaining)
+const gemUsageState = { email: 't@gmail.com', planId: 'AI_PRO', pools: engine.buildPools('AI_PRO', t0, false) };
+const gemUsageThai = `ขีดจำกัดการใช้งาน PRO
+ขีดจำกัดของแพ็กเกจจะเป็นตัวกำหนดว่าคุณจะใช้ Gemini ได้มากน้อยแค่ไหนเมื่อเวลาผ่านไป
+เพิ่งอัปเดตเมื่อครู่นี้
+การใช้งานปัจจุบัน
+ใช้ไปแล้ว 22%
+รีเซ็ตเวลา 17:28
+ขีดจำกัดรายสัปดาห์
+ใช้ไปแล้ว 7%
+รีเซ็ตวันที่ 4 ม.ค. เวลา 7:28
+รับการใช้งานเพิ่มขึ้น 5 เท่าด้วย AI Ultra`;
+const rGemUsage = engine.importUsageText(gemUsageThai, gemUsageState, {
+  now: new Date(2026, 11, 29, 10, 0, 0).getTime(),
+  sourceUrl: 'https://gemini.google.com/usage',
+  sourceLabel: '🟢 Chrome/Edge Live Sync'
+});
+assert.strictEqual(rGemUsage.count, 2, 'Must parse both current & weekly windows from Thai Gemini usage DOM');
+const gUsagePool = gemUsageState.pools.find((p) => p.poolId === engine.POOL_IDS.GEMINI_APP);
+assert.strictEqual(Math.round(engine.primaryRatio(gUsagePool) * 100), 78, '22% used MUST invert to 78% remaining!');
+assert.strictEqual(Math.round(engine.secondaryRatio(gUsagePool) * 100), 93, '7% used MUST invert to 93% remaining!');
+assert.strictEqual(gUsagePool.hasVerifiedData, true);
+assert.strictEqual(gUsagePool.resetAt, new Date(2026, 11, 29, 17, 28, 0).getTime());
+assert.strictEqual(gUsagePool.secondaryResetAt, new Date(2027, 0, 4, 7, 28, 0).getTime());
+
+console.log('ALL 22 V2.2.2 TESTS PASSED (GEMINI THAI USAGE DOM, NOTEBOOKLM EYLDCB RPC HARDENED, UNIFIED JSON, AGY & OTA)! 🌿🐱');
 
 

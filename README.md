@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v2.2.1) 🐱🌿🚀
-**NotebookLM `EylDcb` RPC Auto-Sync (ไม่ต้องวางใน Console!) • 1-Click Unified JSON Reader • Android Antigravity Mobile Reader • GitHub OTA Auto-Update**
+# Catnip Quota Jar (v2.2.2) 🐱🌿🚀
+**Gemini Usage Thai/EN DOM Parser (`gemini.google.com/usage`) • NotebookLM `EylDcb` RPC (Hardened `location.origin`) • GitHub OTA Auto-Update**
 
 > **⚠️ ข้อควรรู้ก่อนใช้:** ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วยนะครับ (`irm https://antigravity.google/cli/install.ps1 | iex`) — ถ้ามีแค่ IDE อย่างเดียวจะไม่ดึงและไม่เตือนโควต้า AGY อัตโนมัติ! **แนะนำที่สุดคือลงทั้ง PC Client + Android Client ให้ Sync กันภายใต้ Wi-Fi เดียวกัน**
 
@@ -7,22 +7,26 @@
   <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0+ Thai Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v2.2.1 — NotebookLM `EylDcb` RPC Auto-Sync! ⚡📓)
-- 💻 **Windows Desktop Installer (`v2.2.1 .exe`, 81 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดต Fast OTA 524 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1-6Edf68vtGbm_t1fvUrh_zeMLiJUawng/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.1)
-- 📱 **Android APK (`v2.2.1`, 12 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.1.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/189nIC5rN1P7UMlGuxYSZurJRdIr6iJRR/view)
+## ดาวน์โหลดทันที (v2.2.2 — Gemini Usage ไทย/อังกฤษ + Hardened NotebookLM RPC! 🛡️⚡)
+- 💻 **Windows Desktop Installer (`v2.2.2 .exe`, 81 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดต Fast OTA 530 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1x_OulJ9Yi04ZMV5CMnOSFiKpH22v9D2L/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2)
+- 📱 **Android APK (`v2.2.2`, 12 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.2.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/11WAr1yE8NvxySMfLr7tWj7WVuTQEu1Bf/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🏷️ **หน้า Release Notes**: [v2.2.1 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.1)
+- 🏷️ **หน้า Release Notes**: [v2.2.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2)
 
 ---
 
-## มีอะไรใหม่ใน v2.2.1 (NotebookLM `EylDcb` RPC Auto-Sync — ไม่ต้องวางใน Console!)
-- 📓 **ยิง `batchexecute?rpcids=EylDcb` ให้อัตโนมัติทั้ง Chrome/Edge Extension และ Android WebView**:
-  - **Chrome/Edge Extension (`v2.2.1`)**: เพิ่ม `notebooklm-rpc.js` (`world: "MAIN"`) ดึงโควต้า NotebookLM อัตโนมัติทุก 60 วินาทีทั้งบน `notebooklm.google.com` และ `notebook.google.com` แล้วส่งเข้าแอป Windows (`127.0.0.1:47821/sync`) — **อย่าลืมกด ↻ Reload Extension ใน `chrome://extensions` หรือ `edge://extensions`!**
-  - **Android `LiveGoogleSyncActivity.kt`**: ยิง `EylDcb` ผ่าน `evaluateJavascript` ทันทีเมื่อเปิดหน้า NotebookLM ในตัวแอป
-  - **รองรับ 2 หน้าต่างโควต้าพร้อมเวลารีเซ็ตจริง** (ทั้ง `quota-engine.js` และ `QuotaRepository.kt`): `type 1` (**5-hour rolling**) และ `type 2` (**7-day weekly**) แสดงครบคู่กันพร้อม `resetAtEpochSec`
-  - **หมายเหตุ**: `EylDcb` เป็น RPC ภายในของ Google (ไม่เป็นทางการ) หาก Google เปลี่ยนรูปแบบในอนาคต ระบบจะยังคง Fallback กลับไปใช้ตัวอ่าน DOM / Playwright / Accessibility ตามเดิม
+## มีอะไรใหม่ใน v2.2.2 (Gemini Usage ไทย/อังกฤษ + Hardened NotebookLM `EylDcb` RPC — ถอด `v2.2.1` ออกแล้ว)
+- 🌟 **อ่านโควต้า Gemini App จาก `https://gemini.google.com/usage` ได้ตรงเป๊ะ (ไม่ต้องมี RPC!)**:
+  - รองรับข้อความภาษาไทย & อังกฤษทั้ง 2 รอบเวลา: **`การใช้งานปัจจุบัน ใช้ไปแล้ว 22%`** (แปลงเป็นคงเหลือ **`78%`**) + **`รีเซ็ตเวลา 17:28`** และ **`ขีดจำกัดรายสัปดาห์ ใช้ไปแล้ว 7%`** (คงเหลือ **`93%`**) + **`รีเซ็ตวันที่ 4 ม.ค. เวลา 7:28`**
+  - ใช้งานได้ทั้ง **Chrome/Edge Extension (`v2.2.2`)**, **Android WebView** และ **1-Click Chrome Reader**
+- 🛡️ **เพิ่มความปลอดภัย NotebookLM `EylDcb` RPC (`notebooklm-rpc.js`)**:
+  - จำกัด `window.postMessage(..., location.origin)` (แทน `'*'`) กัน iframe ต่างโดเมนอ่านตัวเลขโควต้า %
+  - ค่า `at` (`SNlM0e`), `f.sid` (`FdrFJe`), และ `bl` (`cfb2h`) ถูกใช้ภายในแท็บเบราว์เซอร์เท่านั้น ไม่เคยถูกบันทึกหรือส่งออกเข้าแอป
+  - **ถอด `v2.2.1` ออกจาก Repo & GitHub Release แล้ว** (ผู้ใช้ Extension เดิมกด **↻ Reload Extension** ใน `chrome://extensions` หรือ `edge://extensions` ด้วยนะครับ)
+- 📓 **ยิง `batchexecute?rpcids=EylDcb` อัตโนมัติทั้ง Chrome/Edge Extension และ Android WebView**:
+  - ดึงโควต้า NotebookLM 2 หน้าต่าง (`type 1` = 5-hour rolling, `type 2` = 7-day weekly) พร้อมเวลารีเซ็ตจริง (`resetAtEpochSec`) — มี Fallback DOM / Playwright / Accessibility ตามเดิมหาก Google เปลี่ยนรูปแบบ RPC
 
 ## มีอะไรใหม่ใน v2.2.0 (1-Click Unified JSON + ดึง Antigravity Mobile ตรงบนมือถือ!)
 - ⚡ **Windows 1-Click Unified JSON Reader (ไม่ต้องเปิดหลายเทอร์มินัล!)**:

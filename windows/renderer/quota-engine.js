@@ -1013,6 +1013,128 @@
       } catch (_) {}
     }
 
+    // 0b. Exact Gemini App Usage DOM parser (`https://gemini.google.com/usage`, Thai & English UI)
+    // Handles: "การใช้งานปัจจุบัน ใช้ไปแล้ว 22% รีเซ็ตเวลา 17:28" + "ขีดจำกัดรายสัปดาห์ ใช้ไปแล้ว 7% รีเซ็ตวันที่ 4 ม.ค. เวลา 7:28"
+    const isGeminiUsagePage = sourceUrl.includes('gemini.google.com/usage')
+      || /การใช้งานปัจจุบัน|ขีดจำกัดรายสัปดาห์|ขีดจำกัดการใช้งาน/.test(text)
+      || (/current\s+usage/i.test(text) && /weekly\s+limit/i.test(text));
+    if (isGeminiUsagePage) {
+      const TH_MONTHS = {
+        'ม.ค.': 0, 'ก.พ.': 1, 'มี.ค.': 2, 'เม.ย.': 3, 'พ.ค.': 4, 'มิ.ย.': 5,
+        'ก.ค.': 6, 'ส.ค.': 7, 'ก.ย.': 8, 'ต.ค.': 9, 'พ.ย.': 10, 'ธ.ค.': 11,
+        'มกราคม': 0, 'กุมภาพันธ์': 1, 'มีนาคม': 2, 'เมษายน': 3, 'พฤษภาคม': 4, 'มิถุนายน': 5,
+        'กรกฎาคม': 6, 'สิงหาคม': 7, 'กันยายน': 8, 'ตุลาคม': 9, 'พฤศจิกายน': 10, 'ธันวาคม': 11
+      };
+      const EN_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+      const parseGeminiResetEpoch = (slice) => {
+        const thDate = slice.match(/รีเซ็ต(?:ใน)?วันที่\s*(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)(?:\s*เวลา)?\s*(\d{1,2}):(\d{2})/);
+        if (thDate) {
+          const day = parseInt(thDate[1], 10);
+          const mon = TH_MONTHS[thDate[2]];
+          const hr = parseInt(thDate[3], 10);
+          const min = parseInt(thDate[4], 10);
+          if (mon !== undefined) {
+            const base = new Date(now);
+            let candidate = new Date(base.getFullYear(), mon, day, hr, min, 0, 0).getTime();
+            if (candidate <= now) candidate = new Date(base.getFullYear() + 1, mon, day, hr, min, 0, 0).getTime();
+            return candidate;
+          }
+        }
+        const enDate = slice.match(/resets?\s+(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:[,\s]+at)?\s+(\d{1,2}):(\d{2})(?:\s*(am|pm))?/i);
+        if (enDate) {
+          const mon = EN_MONTHS[enDate[1].toLowerCase().slice(0, 3)];
+          const day = parseInt(enDate[2], 10);
+          let hr = parseInt(enDate[3], 10);
+          const min = parseInt(enDate[4], 10);
+          const ampm = (enDate[5] || '').toLowerCase();
+          if (ampm === 'pm' && hr < 12) hr += 12;
+          if (ampm === 'am' && hr === 12) hr = 0;
+          if (mon !== undefined) {
+            const base = new Date(now);
+            let candidate = new Date(base.getFullYear(), mon, day, hr, min, 0, 0).getTime();
+            if (candidate <= now) candidate = new Date(base.getFullYear() + 1, mon, day, hr, min, 0, 0).getTime();
+            return candidate;
+          }
+        }
+        const clock = slice.match(/(?:รีเซ็ต(?:เวลา|ตอน)?|resets?\s+(?:at\s+)?)\s*(\d{1,2}):(\d{2})(?:\s*(am|pm))?/i);
+        if (clock) {
+          let hr = parseInt(clock[1], 10);
+          const min = parseInt(clock[2], 10);
+          const ampm = (clock[3] || '').toLowerCase();
+          if (ampm === 'pm' && hr < 12) hr += 12;
+          if (ampm === 'am' && hr === 12) hr = 0;
+          const base = new Date(now);
+          let candidate = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hr, min, 0, 0).getTime();
+          if (candidate <= now) candidate += 24 * 60 * 60 * 1000;
+          return candidate;
+        }
+        const dur = parseResetDurationMs(slice);
+        return dur ? now + dur : null;
+      };
+
+      const parseUsagePercentSlice = (slice) => {
+        const usedMatch = slice.match(/(?:ใช้ไปแล้ว|ใช้งานแล้ว)\s*(\d+(?:\.\d+)?)\s*%/)
+          || slice.match(/(\d+(?:\.\d+)?)\s*%\s*(?:used)/i);
+        if (usedMatch) return Math.max(0, Math.min(100, 100 - parseFloat(usedMatch[1])));
+        const remMatch = slice.match(/(?:คงเหลือ|เหลือ)\s*(\d+(?:\.\d+)?)\s*%/)
+          || slice.match(/(\d+(?:\.\d+)?)\s*%\s*(?:remaining|left)/i);
+        if (remMatch) return Math.max(0, Math.min(100, parseFloat(remMatch[1])));
+        const anyPct = slice.match(/(\d+(?:\.\d+)?)\s*%/);
+        if (anyPct) return Math.max(0, Math.min(100, 100 - parseFloat(anyPct[1])));
+        return null;
+      };
+
+      const curMatch = text.match(/การใช้งานปัจจุบัน|current\s+usage/i);
+      const wkMatch = text.match(/ขีดจำกัดรายสัปดาห์|weekly\s+limit/i);
+      const idxCur = curMatch ? curMatch.index : -1;
+      const idxWk = wkMatch ? wkMatch.index : -1;
+
+      const sliceFrom = (start, other) => {
+        if (start < 0) return '';
+        const end = other > start ? other : Math.min(text.length, start + 220);
+        return text.slice(start, end);
+      };
+
+      let gemHit = false;
+      const curSlice = sliceFrom(idxCur, idxWk);
+      const wkSlice = sliceFrom(idxWk, idxCur);
+
+      if (curSlice) {
+        const remPct = parseUsagePercentSlice(curSlice);
+        if (remPct !== null) {
+          setPct(POOL_IDS.GEMINI_APP, remPct, false, 'Gemini App');
+          const rst = parseGeminiResetEpoch(curSlice);
+          if (rst) setResetEpoch(POOL_IDS.GEMINI_APP, rst, false);
+          gemHit = true;
+        }
+      }
+      if (wkSlice) {
+        const remPct = parseUsagePercentSlice(wkSlice);
+        if (remPct !== null) {
+          setPct(POOL_IDS.GEMINI_APP, remPct, true, 'Gemini App');
+          const rst = parseGeminiResetEpoch(wkSlice);
+          if (rst) setResetEpoch(POOL_IDS.GEMINI_APP, rst, true);
+          gemHit = true;
+        }
+      }
+
+      if (gemHit) {
+        const pGem = state.pools.find((x) => x.poolId === POOL_IDS.GEMINI_APP);
+        if (pGem) {
+          pGem.hasVerifiedData = true;
+          pGem.sourceKind = SOURCE_KINDS.EXTENSION;
+        }
+        state.lastSyncedAt = now;
+        if (opts.sourceLabel) state.syncSource = opts.sourceLabel;
+        return {
+          count,
+          updates,
+          msg: `ซิงค์ Gemini App Usage สำเร็จ ${count} รอบเวลา (${updates.join(', ')})! 🌿`
+        };
+      }
+    }
+
     // 1. Real Google One AI Activity / Flow AI Credits patterns (skip store/marketing copy!)
     const isMarketingLine = (str) => /(?:buy|purchase|get more|top up|per month|\/mo\b|subscribe|upgrade|ซื้อ|เติมเครดิต|ต่อเดือน)/i.test(str);
     const creditSlash = text.match(/([\d,]+)\s*(?:\/|of|จาก)\s*([\d,]+)\s*(?:ai\s*)?(?:credits?|เครดิต)/i);
