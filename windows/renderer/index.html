@@ -391,9 +391,10 @@
     let editingPoolId = null;
     let windowsScrStatus = { supported: false, registered: false, activePath: '', message: '' };
     let browserSyncStatus = { bridgeRunning: false, bridgePort: 47821, extensionConnected: false, clipboardWatchActive: false, extensionDir: '' };
+    let geminiUsageAwaitingSync = false;
     let otaStatus = {
-      currentVersion: '2.2.2',
-      latestVersion: '2.2.2',
+      currentVersion: '2.2.3',
+      latestVersion: '2.2.3',
       hasUpdate: false,
       checking: false,
       downloading: false,
@@ -464,19 +465,21 @@
       }
     }
 
-    async function syncFromClipboardNow() {
+    async function syncFromClipboardNow(sourceUrlHint = '') {
       if (!isElectron || !window.catnipDesktop.syncClipboardNow) return;
       const res = await window.catnipDesktop.syncClipboardNow();
       if (!res || !res.ok || !res.text) {
-        lastSyncSummary = '📋 Clipboard ยังว่างอยู่ — เปิดหน้า Antigravity (Settings > Usage) หรือ Google One AI Activity แล้วกด Ctrl+A, Ctrl+C ก่อนครับ';
+        lastSyncSummary = '📋 Clipboard ยังว่างอยู่ — เปิดหน้า Gemini Usage (gemini.google.com/usage) หรือ Antigravity Usage แล้วกด Ctrl+A, Ctrl+C ก่อนครับ';
         render();
         return;
       }
       const targetState = state.realPoolsBackup ? { ...state, pools: state.realPoolsBackup } : state;
       const parsed = CatnipEngine.importUsageText(res.text, targetState, {
         now: Date.now(),
-        sourceUrl: '',
-        sourceLabel: '🟢 Chrome/Edge Clipboard Sync'
+        sourceUrl: sourceUrlHint || '',
+        sourceLabel: sourceUrlHint.includes('gemini.google.com/usage')
+          ? '🟢 Gemini Usage Clipboard Sync'
+          : '🟢 Chrome/Edge Clipboard Sync'
       });
       if (parsed.count > 0) {
         if (state.realPoolsBackup) ensureRealPoolsForEdit();
@@ -486,7 +489,7 @@
         lastSyncSummary = `✅ ดึงโควต้าจริงจาก Chrome/Edge สำเร็จ ${parsed.count} จุด (${parsed.updates.slice(0, 3).join(', ')})`;
         saveState();
       } else {
-        lastSyncSummary = '⚠️ ยังไม่พบตัวเลขโควต้าจริงใน Clipboard — อย่าก๊อปจากหน้าซื้อเครดิต (one.google.com/ai/credits) ให้ก๊อปจากหน้า Antigravity Usage / AI Activity / Flow แทนครับ';
+        lastSyncSummary = '⚠️ ยังไม่พบตัวเลขโควต้าจริงใน Clipboard — อย่าก๊อปจากหน้าซื้อเครดิต (one.google.com/ai/credits) ให้ก๊อปจากหน้า Gemini Usage / Antigravity Usage / AI Activity / Flow แทนครับ';
       }
       render();
     }
@@ -1404,7 +1407,7 @@
             <div class="btn-row" style="margin-top:7px;">
               <button class="btn-sm mint" id="btn-connect-google">💎 AI Activity</button>
               <button class="btn-sm" id="btn-home-open-agy" style="border-color:var(--mint);color:var(--mint)">🚀 Antigravity</button>
-              <button class="btn-sm" id="btn-home-open-gemini" style="border-color:var(--cyan);color:var(--cyan)">✨ Gemini Usage</button>
+              <button class="btn-sm" id="btn-home-open-gemini" style="${geminiUsageAwaitingSync ? 'background:var(--cyan);color:#042219;border-color:var(--cyan);font-weight:800' : 'border-color:var(--cyan);color:var(--cyan)'}">${geminiUsageAwaitingSync ? '🔄 ซิงค์ Gemini Usage' : '✨ Gemini Usage'}</button>
               <button class="btn-sm" id="btn-home-open-flow" style="border-color:var(--cyan);color:var(--cyan)">🎬 Flow</button>
               <button class="btn-sm" id="btn-home-clip-sync" style="border-color:var(--amber);color:var(--amber)">📋 Clipboard</button>
               <button class="btn-sm" id="btn-home-screensaver" style="border-color:var(--cyan);color:var(--cyan)">🖥️ พักหน้าจอ</button>
@@ -1492,6 +1495,17 @@
         document.getElementById('btn-live-sync-now').onclick = () => runLiveSync(true, true);
         document.getElementById('btn-connect-google').onclick = () => triggerRealBrowserSync('https://one.google.com/ai/activity');
         document.getElementById('btn-home-open-agy').onclick = () => triggerRealBrowserSync('https://antigravity.google/');
+        document.getElementById('btn-home-open-gemini').onclick = async () => {
+          if (!geminiUsageAwaitingSync) {
+            geminiUsageAwaitingSync = true;
+            await triggerRealBrowserSync('https://gemini.google.com/usage');
+            lastSyncSummary = '🌐 เปิดหน้า Gemini Usage แล้ว — กด Ctrl+A, Ctrl+C ในหน้าเว็บ (หรือรอ Extension) แล้วกดปุ่ม "🔄 ซิงค์ Gemini Usage" อีกครั้งเพื่อซิงค์เข้าโถ!';
+            render();
+          } else {
+            geminiUsageAwaitingSync = false;
+            await syncFromClipboardNow('https://gemini.google.com/usage');
+          }
+        };
         document.getElementById('btn-home-open-flow').onclick = () => triggerRealBrowserSync('https://flow.google.com/');
         document.getElementById('btn-home-clip-sync').onclick = () => syncFromClipboardNow();
         document.getElementById('btn-home-screensaver').onclick = () => {

@@ -1,5 +1,5 @@
-# Catnip Quota Jar (v2.2.2) 🐱🌿🚀
-**Gemini Usage Thai/EN DOM Parser (`gemini.google.com/usage`) • NotebookLM `EylDcb` RPC (Hardened `location.origin`) • GitHub OTA Auto-Update**
+# Catnip Quota Jar (Windows v2.2.3 / Android v2.2.2) 🐱🌿🚀
+**2-Step `✨ Gemini Usage` Open → Sync • Gemini Usage Thai/EN DOM Parser • NotebookLM `EylDcb` RPC (Hardened `location.origin`) • GitHub OTA**
 
 > **⚠️ ข้อควรรู้ก่อนใช้:** ต้องติดตั้ง **`Antigravity CLI` (`agy`)** ในคอมด้วยนะครับ (`irm https://antigravity.google/cli/install.ps1 | iex`) — ถ้ามีแค่ IDE อย่างเดียวจะไม่ดึงและไม่เตือนโควต้า AGY อัตโนมัติ! **แนะนำที่สุดคือลงทั้ง PC Client + Android Client ให้ Sync กันภายใต้ Wi-Fi เดียวกัน**
 
@@ -7,15 +7,20 @@
   <img src="docs/assets/catnip_poster_v200_th.jpg" alt="Catnip Quota Jar v2.0.0+ Thai Poster" width="460" />
 </p>
 
-## ดาวน์โหลดทันที (v2.2.2 — Gemini Usage ไทย/อังกฤษ + Hardened NotebookLM RPC! 🛡️⚡)
-- 💻 **Windows Desktop Installer (`v2.2.2 .exe`, 81 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดต Fast OTA 530 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1x_OulJ9Yi04ZMV5CMnOSFiKpH22v9D2L/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2)
+## ดาวน์โหลดทันที (Windows v2.2.3 / Android v2.2.2! 🛡️⚡)
+- 💻 **Windows Desktop Installer (`v2.2.3 .exe`, 81 MB — ใครลง `v1.9.x–v2.2.2` แล้วกดอัปเดต Fast OTA 531 KB ได้เลย!)**: [ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1XOjynTfyZUVpAQt99s0RynaXnrtTw6B1/view) • [GitHub Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.3)
 - 📱 **Android APK (`v2.2.2`, 12 MB — ใครลง `v1.9.x–v2.2.0` แล้วกดอัปเดตผ่าน GitHub OTA ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/Catnip-Quota-Jar-v2.2.2.apk) • [สำรอง Google Drive](https://drive.google.com/file/d/11WAr1yE8NvxySMfLr7tWj7WVuTQEu1Bf/view)
 - 🪟 **Windows Screen Saver แท้แบบไฟล์เดี่ยว (`CatnipQuota.scr`, 2.3 MB — คลิกขวา Install ได้เลย!)**: [ดาวน์โหลดตรงจาก GitHub](https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr) • [สำรอง Google Drive](https://drive.google.com/file/d/1eAiRAgjsSCU1Mjpmf1As0yGkJPXE_d7Z/view)
 - 📂 **โฟลเดอร์รวมไฟล์ทั้งหมดบน Google Drive**: [เปิดโฟลเดอร์ Google Drive](https://drive.google.com/drive/folders/1TOjA4AQX_z7jzSpfBoV4o_lt6NGsFZnm)
 - 📖 **คู่มือการใช้งานภาษาไทยฉบับสมบูรณ์**: [อ่านบน GitHub (Markdown)](docs/Catnip_Quota_Manual_TH_v1.5.0.md) • [ไฟล์ PDF พร้อมภาพประกอบ](docs/Catnip_Quota_Manual_TH_v1.5.0.pdf) • [สำรอง Google Drive](https://drive.google.com/file/d/1yvxFZds4OG_OOke6vyl-CQuZmSJ8Z3yW/view)
-- 🏷️ **หน้า Release Notes**: [v2.2.2 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2)
+- 🏷️ **หน้า Release Notes**: [v2.2.3 Latest Release](https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.3)
 
 ---
+
+## มีอะไรใหม่ใน v2.2.3 (Windows — ปุ่ม `✨ Gemini Usage` 2 ขั้นตอน!)
+- 🔗 **แก้ปุ่ม `✨ Gemini Usage` หน้าหลัก Windows ให้ผูก `onclick` ครบแล้ว**:
+  - **กดครั้งที่ 1 (`✨ Gemini Usage`)**: เปิดหน้า `https://gemini.google.com/usage` ใน Chrome/Edge จริง + เปิดตัวดัก Clipboard อัตโนมัติ แล้วเปลี่ยนปุ่มเป็น **`🔄 ซิงค์ Gemini Usage`**
+  - **กดครั้งที่ 2 (`🔄 ซิงค์ Gemini Usage`)**: ดึงโควต้าจาก Clipboard เข้าโถทันทีพร้อม `sourceUrl` hint เพื่อให้อ่านข้อความไทย/อังกฤษได้แม่นยำ 100%
 
 ## มีอะไรใหม่ใน v2.2.2 (Gemini Usage ไทย/อังกฤษ + Hardened NotebookLM `EylDcb` RPC — ถอด `v2.2.1` ออกแล้ว)
 - 🌟 **อ่านโควต้า Gemini App จาก `https://gemini.google.com/usage` ได้ตรงเป๊ะ (ไม่ต้องมี RPC!)**:

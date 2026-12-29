@@ -1,9 +1,9 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "versionCode": 21,
-  "publishedAt": "2026-12-29T07:07:00Z",
-  "releaseNotesTh": "• อ่านโควต้า Gemini App จากหน้า https://gemini.google.com/usage ได้ตรงเป๊ะ (ทั้งไทย & อังกฤษ โดยไม่ต้องมี RPC!): รองรับ \"การใช้งานปัจจุบัน ใช้ไปแล้ว X%\" (กลับด้านเป็นคงเหลือ 100-X%) + \"รีเซ็ตเวลา HH:MM\" และ \"ขีดจำกัดรายสัปดาห์ ใช้ไปแล้ว Y%\" + \"รีเซ็ตวันที่ D ม.ค. เวลา HH:MM\" ทั้ง Windows & Android\n• เพิ่มความปลอดภัยให้ NotebookLM EylDcb RPC (notebooklm-rpc.js): จำกัด window.postMessage เฉพาะ location.origin เท่านั้น (แทน '*') — at/f.sid/bl ไม่เคยถูกส่งออกหรือบันทึกนอกแท็บเบราว์เซอร์\n• แทนที่และถอด v2.2.1 ออกจาก Repo/Release แล้ว (แนะนำกด ↻ Reload Extension ใน chrome://extensions หรือ edge://extensions)\n• ⚠️ ย้ำต้องลง Antigravity CLI (agy) บนคอมด้วยถ้าอยากให้คอมดึง AGY อัตโนมัติ และแนะนำ PC + Android ซิงค์กันภายใต้ Wi-Fi เดียวกัน",
-  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2",
+  "publishedAt": "2026-12-29T08:02:00Z",
+  "releaseNotesTh": "• Windows Fast OTA v2.2.3: ปรับปุ่ม ✨ Gemini Usage ให้ทำงาน 2 ขั้นตอน — กดครั้งที่ 1 เปิดหน้า https://gemini.google.com/usage ใน Chrome/Edge จริง (+ เปิดตัวดัก Clipboard อัตโนมัติ) แล้วเปลี่ยนปุ่มเป็น \"🔄 ซิงค์ Gemini Usage\" เพื่อให้กดอีกครั้งแล้วดึงค่าเข้าโถทันที (ส่ง sourceUrl hint ช่วยให้อ่านไทย/อังกฤษได้แม่นยำ 100%)\n• Android คงเวอร์ชัน v2.2.2 (build 21) ซึ่งรองรับการเปิด gemini.google.com/usage และตัวอ่านไทย/อังกฤษอยู่แล้ว",
+  "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.3",
   "android": {
     "version": "2.2.2",
     "versionCode": 21,
@@ -11,12 +11,12 @@
     "sha256": "5b6c28977c77f39002131225511cbf8a560f7e52c08043f18388fd0cc2173e38"
   },
   "windows": {
-    "version": "2.2.2",
+    "version": "2.2.3",
     "asarUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/windows-ota/app.asar",
-    "asarSha256": "00b5aaecf0d010946584e7db48bd5b07ac916bab10f58546e99eba41a424aec5",
+    "asarSha256": "f5c895b20ae6fa07e17900ce9255b9e37b038d5cd5e80ceaecdc7d600dde0c00",
     "scrUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/raw/main/releases/CatnipQuota.scr",
     "scrSha256": "6742243caf32f849b27e31747b44a30aa21afb21a29409cf39ad8f9400cd1723",
-    "installerUrl": "https://drive.google.com/file/d/1x_OulJ9Yi04ZMV5CMnOSFiKpH22v9D2L/view",
-    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.2"
+    "installerUrl": "https://drive.google.com/file/d/1XOjynTfyZUVpAQt99s0RynaXnrtTw6B1/view",
+    "releaseUrl": "https://github.com/Drunkatz/drunkatz-gemini-quota/releases/tag/v2.2.3"
   }
 }
